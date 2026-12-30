@@ -158,8 +158,9 @@ function annonce() {
   if (s.type === "revisions") return `${s.faits.length} révision${s.faits.length > 1 ? "s" : ""} du jour`;
   if (s.type === "examen") return "Examen blanc : 30 questions, corrigé à la fin";
   if (s.type === "libre") return s.faibles ? "On commence par tes points faibles" : "Tu as tout fait. On revoit tes points faibles";
+  if (s.type === "theme") return `${s.theme === "nerfs" ? "Nerfs" : "Physiologie"} : ${X.min1(s.titre)}${s.sur > 1 ? `, leçon ${s.num} sur ${s.sur}` : ""}`;
   const r = X.NOM_REGION[s.etape.r];
-  if (s.type === "quiz") return `${r}, palier ${s.etape.p} : le quiz, 15 questions`;
+  if (s.type === "quiz") return `${r}, palier ${s.etape.p} : le quiz, ${X.durete(E).quiz} questions`;
   if (s.type === "saut") return `${r}${s.etape.p ? `, palier ${s.etape.p}` : ", les os et les articulations"} : tu connais déjà ? On vérifie`;
   if (s.type === "rattrapage") return `${r} : ce que tu as raté`;
   return `${r}${s.etape.r === "unite0" ? "" : s.etape.p ? `, palier ${s.etape.p}` : ", os et articulations"} : leçon ${s.num} sur ${s.sur}`;
@@ -216,7 +217,7 @@ function ecranProgres() {
   <div class="defile bilan-suivi"><h1>${titre}</h1><p class="doux">${phrase}</p>
   <h2 class="rubrique">Ce que tu as appris</h2>${courbe(p)}<p class="cle" id="lu" aria-live="polite"><span><i class="trait-toi"></i>Toi</span>${p.reste > 0 ? `<span><i class="trait-cible"></i>Le rythme pour finir à temps</span>` : ""}</p>
   <div class="tuiles"><div><span>Appris</span><b>${p.appris} %</b>${delta(p.plusAppris)}</div><div><span>Retenu</span><b>${p.retenu} %</b>${delta(p.plusRetenu)}</div><div><span>Fiches acquises</span><b>${p.fiches.n}</b><small>sur ${p.fiches.sur}</small></div><div><span>Examen blanc</span><b>${ex.length ? `${dernier} %` : "Pas encore"}</b>${ex.length > 1 ? `<small>le 1er : ${ex[0]} %</small>` : ex.length ? "" : "<small>à la moitié du parcours</small>"}</div></div>
-  <h2 class="rubrique">Le programme de l'examen</h2><p class="cle"><span><i class="carre"></i>Appris : leçon faite</span><span><i class="carre r"></i>Retenu : su au rappel J7</span></p>${p.parties.map(ligne).join("")}
+  <h2 class="rubrique">${X.durete(E).rang < 2 ? "Le programme de l'examen" : "Ton programme"}</h2><p class="cle"><span><i class="carre"></i>Appris : leçon faite</span><span><i class="carre r"></i>Retenu : su au rappel J7</span></p>${p.parties.map(ligne).join("")}
   <h2 class="rubrique">En plus</h2>${p.plus.map(ligne).join("")}</div>
   <button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button></section>`);
   surClic("#ret", accueil); surClic("#go", lance);
@@ -498,7 +499,7 @@ function bilan() {
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}
   ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && X.FICHE[s.fiche].s.startsWith("p-") ? `<div class="vide"></div>` : corps(n => X.eclat(E, n, j), zoom)}
-  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${!["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
+  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">${s.fiche ? "Retour aux fiches" : "J'arrête là pour l'instant"}</button></section>`);
   const puis = f => premiere ? () => { son(SON_FIN); ecranSerie(f); } : f;   // 1re séance du jour : on montre la série
   surClic("#go", puis(lance)); surClic("#stop", puis(s.fiche ? () => ecranFiches(s.passage && X.fichesDues(E, j).length ? undefined : X.FICHE[s.fiche].s) : accueil));
@@ -508,8 +509,9 @@ function bilan() {
 function chemin() {
   const p = X.suivant(E, auj()), ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), noms = ["Les os et les articulations", "Muscles ★ : nom, place, action", "Insertion et terminaison", "Le reste, les exos et les ligaments"];
   const ligne = x => { const f = !X.aFaire(E, x).length && (!x.quiz || (E.quiz[x.id] || {}).ok), c = ici && ici.id === x.id; return `<div class="etape ${f ? "fini" : c ? "ici" : ""}"><i>${f ? I.ok : ""}</i><div><b>${x.r === "unite0" ? "Les plans et les mots" : `${X.NOM_REGION[x.r]} · ${noms[x.p]}`}</b>${c ? "<small>Tu es ici</small>" : ""}</div>${c && X.sautable(E, x) && !E.seance ? `<button class="sauter" id="sauter">Je connais déjà</button>` : ""}</div>`; };
-  const ferme = [...X.REGIONS.filter(r => !X.OUVERTES.includes(r[0])).map(r => r[1]), "Système nerveux"];
-  montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div><div class="pousse defile">${l.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
+  const ferme = X.REGIONS.filter(r => !X.OUVERTES.includes(r[0])).map(r => r[1]), th = Object.fromEntries(X.themes(E, auj()).map(t => [t.th, t]));
+  const plus = X.durete(E).rang < 2 ? "" : `<p class="petit doux" style="padding:0 4px 10px">${X.avecPlus(E, auj()) ? "Entre deux leçons, tu vois aussi" : "Après les muscles ★ de l'examen, tu verras aussi"} les nerfs (${th.nerfs.sus} sur ${th.nerfs.sur}) et la physiologie (${th.physio.sus} sur ${th.physio.sur}).</p>`;
+  montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div>${plus}<div class="pousse defile">${l.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
   surClic("#ret", accueil); $(".etape.ici")?.scrollIntoView({ block: "center" });
   surClic("#sauter", () => { E.seance = X.composer(E, { type: "saut", etape: ici }, auj()); garde(); suite(); });   // un quiz, et s'il est bon le palier est sauté
 }
