@@ -227,6 +227,7 @@ function ecranProgres() {
   s.onpointerdown = s.onpointermove = montreJour; s.onpointerleave = s.onpointerup = s.onpointercancel = () => { v.setAttribute("visibility", "hidden"); lu.innerHTML = cle; };
 }
 
+const BONUS = "Bonus, niveau STAPS";   // au-dessus du niveau visé : ouvert, mais jamais compté comme en retard
 /* ---------- Choisir : 4 gros boutons, puis une liste courte ---------- */
 const ICONE = { Anatomie: "silhouette", Exos: "haltere", Nerfs: "nerf", Physiologie: "coeur" };
 /* l : { id, nom, dit, icone, fort } ; fort = le bouton violet, ce qui presse aujourd'hui */
@@ -237,7 +238,7 @@ function ecranChoix(titre, question, l, choisi) {
 }
 const reviseZone = z => { X.lancerZone(E, z, auj()); garde(); suite(); }, reviseTheme = t => { X.lancerTheme(E, t, auj()); garde(); suite(); };
 function ecranReviser() {
-  const j = auj(), zones = X.zones(E, j), themes = X.themes(E, j), th = Object.fromEntries(themes.map(t => [t.th, t])), dit = t => t.dus ? `${t.dus} à revoir` : t.sus ? `${t.sus} vus sur ${t.sur}` : `${t.sur} à découvrir`;
+  const j = auj(), zones = X.zones(E, j), themes = X.themes(E, j), th = Object.fromEntries(themes.map(t => [t.th, t])), dit = t => t.dus ? `${t.dus} à revoir` : t.bonus ? (t.sus ? `Bonus : ${t.sus} vus sur ${t.sur}` : BONUS) : t.sus ? `${t.sus} vus sur ${t.sur}` : `${t.sur} à découvrir`;
   const presse = [...zones.filter(z => z.ouvert).map(z => ({ id: "z:" + z.r, nom: z.nom, dus: z.dus })), ...themes.map(t => ({ id: "t:" + t.th, nom: t.nom, dus: t.dus }))].sort((a, b) => b.dus - a.dus)[0];
   const appris = zones.filter(z => z.ouvert).length;
   ecranChoix("Réviser", "Tu veux réviser quoi ?", [...(presse && presse.dus ? [{ id: presse.id, nom: "Le plus urgent", dit: `${presse.nom} : ${presse.dus} à revoir`, icone: "alerte", fort: true }] : []),
@@ -265,15 +266,15 @@ function etatFiche(f) {
 }
 /* Lire : d'abord la matière, puis le chapitre, puis la fiche. mat = rien, un groupe (« Anatomie ») ou une matière (« genou »). */
 function ecranFiches(mat) {
-  const de = m => X.FICHES.filter(f => f.s === m), GROUPES = Object.keys(ICONE), avancement = l => { const n = l.filter(f => X.acquise(E, f.id)).length, k = l.filter(f => X.passage(E, f.id)).length; return n ? `${n} sur ${l.length} acquise${n > 1 ? "s" : ""}` : k ? `${k} sur ${l.length} en cours` : `${l.length} fiche${l.length > 1 ? "s" : ""}`; };
-  const fini = l => l.every(f => X.acquise(E, f.id)), matieres = g => X.MATIERES.filter(m => m.g === g);
+  const de = m => { const l = X.FICHES.filter(f => f.s === m); return [...l.filter(f => !X.enBonus(E, f)), ...l.filter(f => X.enBonus(E, f))]; }, GROUPES = Object.keys(ICONE), avancement = l => { const a = l.filter(f => !X.enBonus(E, f)); if (a.length) l = a; else if (!l.some(f => X.passage(E, f.id))) return BONUS; const n = l.filter(f => X.acquise(E, f.id)).length, k = l.filter(f => X.passage(E, f.id)).length; return n ? `${n} sur ${l.length} acquise${n > 1 ? "s" : ""}` : k ? `${k} sur ${l.length} en cours` : `${l.length} fiche${l.length > 1 ? "s" : ""}`; };
+  const fini = l => { const a = l.filter(f => !X.enBonus(E, f)); return (a.length ? a : l).every(f => X.acquise(E, f.id)); }, matieres = g => X.MATIERES.filter(m => m.g === g);
   if (!mat) {
     const dues = X.fichesDues(E, auj());
     return ecranChoix("Lire", "Tu veux lire quoi ?", [...(dues.length ? [{ id: "rappel", nom: "Rappels du jour", dit: dues.length > 1 ? `${dues.length} fiches à vérifier` : dues[0].titre, icone: "alerte", fort: true }] : []), ...GROUPES.map(g => ({ id: g, nom: g, dit: avancement(matieres(g).flatMap(m => de(m.id))), icone: ICONE[g] }))],
       c => { if (c === "rappel") return ouvreFiche(dues[0].id); const l = matieres(c), k = l.length > 1 ? c : l[0].id; ouPlace[k] = 0; ecranFiches(k); });
   }
   const groupe = GROUPES.includes(mat), M_ = X.MATIERES.find(m => m.id === mat), avant = groupe || matieres(M_.g).length === 1 ? undefined : M_.g;
-  const lignes = groupe ? matieres(mat).map(m => `<button class="option court" data-m="${m.id}">${esc(m.nom)}<small>${fini(de(m.id)) ? `<b class="su">${I.ok}</b>` : ""}${avancement(de(m.id))}</small></button>`) : de(mat).map(f => `<button class="option court" data-f="${f.id}">${esc(f.titre)}<small>${etatFiche(f)}</small></button>`);
+  const lignes = groupe ? matieres(mat).map(m => `<button class="option court" data-m="${m.id}">${esc(m.nom)}<small>${fini(de(m.id)) ? `<b class="su">${I.ok}</b>` : ""}${avancement(de(m.id))}</small></button>`) : de(mat).map((f, i, l) => `${X.enBonus(E, f) && (!i || !X.enBonus(E, l[i - 1])) ? `<h2 class="rubrique">${BONUS}</h2>` : ""}<button class="option court" data-f="${f.id}">${esc(f.titre)}<small>${etatFiche(f)}</small></button>`);
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Retour">${I.retour}</button><span class="marque">Lire</span><span class="rond"></span></div>
   <h1 class="question">${groupe ? mat : esc(M_.nom)}</h1><div class="liste${groupe ? " deux" : ""} defile">${lignes.join("")}</div></section>`);
   remettre(mat); surClic("#ret", () => ecranFiches(avant));
@@ -339,8 +340,8 @@ function ecranSerie(fete) {
 function ecranVise(suite) {
   const r = E.reglages, etudes = !r.vise, l = etudes ? X.VISES : X.METIERS;
   montre(`<section class="ecran"><div class="tete"><span class="marque" style="padding-left:8px">Rotule</span></div>
-  <h1 style="margin-top:18px">${etudes ? "Tu vises quel niveau d'études ?" : "Et quel métier ?"}</h1><p class="doux" style="margin-top:8px">${etudes ? "Ça règle jusqu'où on va dans chaque région." : "Ça règle ce qu'on travaille en premier après les bases."}</p>
-  <div class="trois">${Object.entries(l).map(([k, t]) => `<button class="option court" data-k="${k}">${esc(t)}</button>`).join("")}</div></section>`);
+  <h1 style="margin-top:18px">${etudes ? "Tu vises quel niveau d'études ?" : "Et quel métier ?"}</h1><p class="doux" style="margin-top:8px">${etudes ? "Ça règle ce que tu apprends et à quel point c'est dur. Tu peux changer dans les réglages." : "Ça règle ce qu'on travaille en premier après les bases."}</p>
+  <div class="trois niveaux-vises">${Object.entries(l).map(([k, t]) => `<button class="option court" data-k="${k}">${esc(t)}${etudes ? `<small>${esc(X.DURETES[k].dit)}</small>` : ""}</button>`).join("")}</div></section>`);
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { r[etudes ? "vise" : "metier"] = b.dataset.k; garde(); r.vise && r.metier ? suite() : ecranVise(suite); });
 }
 function lance() {
@@ -492,7 +493,7 @@ function bilan() {
   const region = s.zone || (s.fiche && X.NOM_REGION[X.FICHE[s.fiche].s] ? X.FICHE[s.fiche].s : (etape || "").split(".")[0]), fini = b.reussi && X.regionFinie(E, region);
   const titre = s.type === "quiz" ? (rate ? "Pas encore" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Quiz réussi") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "theme" ? "Bien joué" : s.type === "fiche" ? ({ frais: "Bien joué", tot: "Bon entraînement", relue: "Bien joué", reste: "C'est resté", acquise: "Fiche acquise", oublie: "Ça s'est effacé", relire: "Fiche à relire" })[b.suite] : s.type === "libre" ? "Bien joué" : "Leçon finie";
   const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os et les articulations" : `, palier ${etape.split(".")[1]}`}`;
-  const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait 12 sur 15. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? `Tu en as vu ${X.themes(E, j).find(t => t.th === s.theme).sus} sur ${X.themes(E, j).find(t => t.th === s.theme).sur}.` : s.type === "fiche" ? ({ frais: "C'est encore frais dans ta tête. Premier rappel demain.", tot: `Le prochain rappel, c'est ${dansJours(E.lues[s.fiche].du - j)}.`, relue: "Mais tu venais de la relire. On refait le rappel demain, sans relire.", reste: `Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}, sans relire.`, acquise: `Tu l'as retrouvée sur plusieurs jours, sans relire. Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}.`, oublie: "C'est normal d'oublier. Relis-la. Rappel demain.", relire: "Relis-la, puis réessaie." })[b.suite] : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
+  const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait ${b.faut} sur ${b.total}. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? `Tu en as vu ${X.themes(E, j).find(t => t.th === s.theme).sus} sur ${X.themes(E, j).find(t => t.th === s.theme).sur}.` : s.type === "fiche" ? ({ frais: "C'est encore frais dans ta tête. Premier rappel demain.", tot: `Le prochain rappel, c'est ${dansJours(E.lues[s.fiche].du - j)}.`, relue: "Mais tu venais de la relire. On refait le rappel demain, sans relire.", reste: `Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}, sans relire.`, acquise: `Tu l'as retrouvée sur plusieurs jours, sans relire. Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}.`, oublie: "C'est normal d'oublier. Relis-la. Rappel demain.", relire: "Relis-la, puis réessaie." })[b.suite] : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j);
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}
@@ -520,7 +521,7 @@ function reglages() {
   const liste = (k, l) => `<select class="champ" id="${k}" aria-label="${k === "vise" ? "Niveau d'études visé" : "Métier visé"}">${r[k] ? "" : `<option value="">${k === "vise" ? "Niveau d'études" : "Métier"}</option>`}${Object.entries(l).map(([v, t]) => `<option value="${v}"${r[k] === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Réglages</span><span class="rond"></span></div><div class="pousse defile">
   <div class="bloc"><b>Quand ça diffère, la bonne réponse suit</b>${duo("version", ["cours", "Mon cours"], ["livres", "Les livres"], r.version)}</div>
-  <div class="bloc"><b><label for="vise">Tu vises</label></b>${liste("vise", X.VISES)}${liste("metier", X.METIERS)}</div>
+  <div class="bloc"><b><label for="vise">Tu vises</label></b>${liste("vise", X.VISES)}<p class="petit doux" id="dit-vise">${esc(X.durete(E).dit)}</p>${liste("metier", X.METIERS)}</div>
   <div class="bloc"><b><label for="exam">Date de l'examen</label></b><input class="champ" type="date" id="exam" value="${r.examen}"></div>
   <div class="bloc"><b>Petit son</b>${duo("son", ["1", "Oui"], ["0", "Non"], r.son ? "1" : "0")}</div>
   <div class="bloc"><b>Tes progrès</b><p class="petit doux">Ils sont gardés sur ce téléphone. Sauvegarde-les dans un fichier de temps en temps.</p><div class="duo"><button id="sauve">Sauvegarder</button><button id="rest">Restaurer</button></div><input type="file" id="fich" accept=".json,application/json" hidden></div>
@@ -528,7 +529,7 @@ function reglages() {
   ${window.Trois ? `<p class="petit doux">Corps en 3D : BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0, modèle allégé, et 7 muscles ajoutés par nous.</p>` : ""}</div></section>`);
   surClic("#ret", accueil);
   app.querySelectorAll("[data-r] button").forEach(b => b.onclick = () => { const k = b.parentNode.dataset.r; E.reglages[k] = k === "son" ? b.dataset.v === "1" : b.dataset.v; garde(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); if (k === "son") son(SON_OK); });
-  for (const k of ["vise", "metier"]) $("#" + k).onchange = e => { r[k] = e.target.value || null; garde(); };
+  for (const k of ["vise", "metier"]) $("#" + k).onchange = e => { r[k] = e.target.value || null; garde(); $("#dit-vise").textContent = X.durete(E).dit; };
   $("#exam").onchange = e => { if (!/^\d{4}-\d\d-\d\d$/.test(e.target.value)) { e.target.value = r.examen; return; } r.examen = e.target.value; const max = X.plafond(X.resteJours(E, j)); for (const f of Object.values(E.faits)) if (f.du > j + max) f.du = j + max; garde(); };
   surClic("#sauve", async () => {
     const nom = `rotule-${new Date().toISOString().slice(0, 10)}.json`, txt = JSON.stringify(E), fich = new File([txt], nom, { type: "application/json" });

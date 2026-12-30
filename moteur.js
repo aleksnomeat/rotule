@@ -107,6 +107,8 @@ for (const x of D.exos) { const r = x.plus ? "exosplus" : x.r, f = [ajoute(`x.${
   MECA[x.id] = [x.me.d ? "" : "mvt", x.me.w ? "force" : "", x.me.p === undefined ? "" : "poly"].filter(Boolean).map(k => ajoute(`x.${x.id}.${k}`, { k: "exo" + k, x: x.id, r: "exosplus" }).id);
   CARTES["x." + x.id] = { id: "x." + x.id, t: "exo", x: x.id, r, p: x.plus ? 9 : 3, faits: x.plus ? [...f, ...MECA[x.id]] : f }; }
 const faitsCarte = c => c.t === "exo" ? uniq([...c.faits, ...MECA[c.x]]) : c.faits;
+/* Ce qui se demande à son niveau : les racines des nerfs seulement en santé. Les autres les lisent sur la carte, sans question. */
+const demande = (e, id) => FAITS[id].k !== "nerfrac" || durete(e).rang >= 3, faitsPour = (e, c) => faitsCarte(c).filter(id => demande(e, id));
 
 /* ---------- Les questions ---------- */
 const motsCommuns = (a, b) => { const x = new Set(sansAccent(a).split(" ").filter(w => w.length > 3)); return sansAccent(b).split(" ").filter(w => x.has(w)).length; };
@@ -403,7 +405,19 @@ const ECHELLE = {
   nerf: [["nerfQui"], ["nerfMuscle", "nerfVu"], ["nerfIntrus", "nerfVu"], ["nerfTous"], ["nerfTous", "nerfIntrus"]], nerfrac: [["nerfRac"], ["nerfRacQui"], ["nerfRac"], ["nerfRacQui"], ["nerfRac", "nerfRacQui"]],
   exomvt: [["exoMvt", "exoEmpeche"], ["exoMvt", "exoEmpeche"], ["exoMvts", "exoEmpeche"]], exoforce: [["exoForce"]], exopoly: [["exoPoly"]],
 };
-const NIVEAUX = 5, CHUTE = 2, niveauDe = (e, id) => Math.min(NIVEAUX, (e.faits[id] || {}).e || 0);
+const NIVEAUX = 5, CHUTE = 2;
+/* Le niveau visé règle combien on révise et à quel point c'est dur. Les jours des rappels (J1, J3, J5, J7) ne changent pas.
+   rang : 1 l'essentiel, 2 les nerfs et la physio en détail, 3 aussi les racines des nerfs ; au-dessus de son rang, c'est en bonus.
+   cran : niveaux en plus par rapport au rappel ; haut : niveau maximum ; ecrits : part de mots à taper, tape : au plus ; seuil : pour réussir un quiz ; rev : rappels par jour ; quiz : questions par quiz. */
+const DURETES = {
+  perso: { rang: 1, cran: 0, haut: 3, ecrits: .15, tape: 5, seuil: .7, rev: 25, quiz: 10, dit: "L'essentiel. Quiz courts et plus faciles." },
+  bp: { rang: 1, cran: 0, haut: NIVEAUX, ecrits: .3, tape: 10, seuil: .8, rev: 40, quiz: 15, dit: "L'essentiel. Quiz de plus en plus durs." },
+  staps: { rang: 2, cran: 1, haut: NIVEAUX, ecrits: .4, tape: 12, seuil: .85, rev: 50, quiz: 15, dit: "Avec les nerfs et la physio en détail. Quiz durs." },
+  sante: { rang: 3, cran: 2, haut: NIVEAUX, ecrits: .5, tape: 15, seuil: .9, rev: 60, quiz: 20, dit: "Tout, racines des nerfs comprises. Quiz très durs." },
+};
+const durete = e => DURETES[e.reglages.vise] || DURETES.bp;
+/* Le niveau de la question. Raté la dernière fois : pas de cran en plus, on se remet d'aplomb d'abord. */
+const niveauDe = (e, id) => { const x = e.faits[id] || {}, d = durete(e); return x.e ? Math.min(d.haut, x.e + (x.rate !== undefined && x.rate === x.vu ? 0 : d.cran)) : 0; };
 /* La question la plus dure permise à ce niveau. ecrire = false : on tape déjà assez dans cette séance, on prend une question à toucher. */
 function poserNiveau(id, niv, { r = Math.random, version = "cours", sauf = [], ecrire = true } = {}) {
   const l = ECHELLE[FAITS[id].k], haut = Math.min(l.length, Math.max(1, niv)), ordre = [...Array(haut).keys()].reverse().concat([...Array(l.length - haut).keys()].map(i => i + haut)), essais = ordre.flatMap(i => melange(l[i], r).map(t => [t, i + 1]));
@@ -413,9 +427,9 @@ function poserNiveau(id, niv, { r = Math.random, version = "cours", sauf = [], e
     return q; }
   return null;
 }
-/* Une séance de rappels : chaque fait à son niveau, et pas plus d'un tiers de mots à taper, 10 au plus. Les mieux sus passent devant. */
-function poserTous(e, ids, niv, { r, version, sauf = {}, part = .3 }) {
-  const n = ids.map((id, i) => ({ id, i, niv: niv(id) })); let place = Math.min(10, Math.max(2, Math.round(ids.length * part)));
+/* Une séance de rappels : chaque fait à son niveau, et une part de mots à taper selon le niveau visé (un tiers et 10 au plus en BPJEPS). Les mieux sus passent devant. */
+function poserTous(e, ids, niv, { r, version, sauf = {}, part = durete(e).ecrits }) {
+  const n = ids.map((id, i) => ({ id, i, niv: niv(id) })); let place = Math.min(durete(e).tape, Math.max(2, Math.round(ids.length * part)));
   for (const x of melange(n, r).sort((a, b) => b.niv - a.niv)) { const f = FAITS[x.id], peut = place > 0 && x.niv >= 3 && (f.k !== "nom" || !!e.cartes[`m${f.n}.2`] || part > .3); x.q = poserNiveau(x.id, x.niv, { r, version, ecrire: peut, sauf: sauf[x.id] || [] }); if (x.q) { (sauf[x.id] = sauf[x.id] || []).push(x.q.t); if (x.q.ecrire) place--; } }
   return n.filter(x => x.q).map(x => ({ q: x.q, niv: x.niv }));
 }
@@ -442,8 +456,10 @@ function noter(r, juste, jour, reste) {
 const HORS_ETOILE = ["phy", "phyq", "sec", "exo", "exoplan", "exomvt", "exoforce", "exopoly", "lig", "ligtrajet", "nerf", "nerfrac"];
 const estEtoile = (e, f) => !HORS_ETOILE.includes(f.k) && (!f.n || !!M[f.n].e || (e.programme || []).includes(f.n));
 const resteJours = (e, jour) => jourISO(e.reglages.examen) - jour;
-function revisionsDues(e, jour, max = MAX_REVISIONS) {
-  const reste = resteJours(e, jour), fait_ = (e.jours[jour] || {}).revisions || 0, place = max - fait_;
+/* Combien de rappels aujourd'hui. Les 10 derniers jours : 40 au moins, pour que tout repasse. Une séance n'en a jamais plus de 40. */
+const revMax = (e, jour) => { const reste = resteJours(e, jour), n = durete(e).rev; return reste > 0 && reste <= FENETRE ? Math.max(MAX_REVISIONS, n) : n; };
+function revisionsDues(e, jour, max = revMax(e, jour)) {
+  const reste = resteJours(e, jour), fait_ = (e.jours[jour] || {}).revisions || 0, place = Math.min(MAX_REVISIONS, max - fait_);
   if (place <= 0) return [];
   const debut = jourISO(e.reglages.examen) - FENETRE, fin = reste > 0 && reste <= FENETRE;
   const l = Object.entries(e.faits).filter(([id, r]) => duCorps(id) && r.vu !== undefined && r.vu < jour).map(([id, r]) => {
@@ -546,7 +562,7 @@ function faitsExamen(e, r) {
 }
 
 /* ---------- Composer une séance ---------- */
-const TAILLE_QUIZ = 15, SEUIL = .8;
+const TAILLE_QUIZ = 15, SEUIL = .8, seuil = e => durete(e).seuil;
 const palierDe = f => ({ nom: 1, act: 1, ins: 2, ter: 2, sec: 3, exo: 3, exoplan: 3, exomvt: 3, exoforce: 3, exopoly: 3, lig: 3, ligtrajet: 3 }[f.k] || 1);
 // évite deux questions de suite sur le même muscle quand c'est possible
 function etale(l) { const s = [], reste = [...l]; const cle = q => { const f = FAITS[q.f]; return sujet(f); }; while (reste.length) { const p = s.length && cle(s[s.length - 1]); let i = reste.findIndex(q => cle(q) !== p); if (i < 0) i = 0; s.push(reste.splice(i, 1)[0]); } return s; }
@@ -592,13 +608,15 @@ function faitsZone(e, jour, reg, r = Math.random) {
 }
 /* Quatre thèmes, ouverts dès le premier jour : les exos, les articulations, la physiologie, les nerfs. On apprend 3 nouvelles cartes au plus, on revoit celles d'avant. */
 const THEMES = { exos: { nom: "Exos : quels muscles ?", t: ["exo"] }, arts: { nom: "Articulations et ligaments", t: ["art", "lig"] }, physio: { nom: "Physiologie", t: ["phy"] }, nerfs: { nom: "Nerfs", t: ["nerf"] } }, NEUVES = 3;
+/* Les cartes de son niveau. S'il n'y en a aucune (les nerfs en BPJEPS), tout le lot est en bonus. */
+const niveauCartes = (e, l) => { const a = l.filter(c => rangCarte(c) <= durete(e).rang); return a.length ? { l: a, bonus: false } : { l, bonus: true }; };
 const cartesTheme = th => Object.values(CARTES).filter(c => THEMES[th].t.includes(c.t));
-function themes(e, jour) { return Object.keys(THEMES).map(th => { const l = cartesTheme(th), f = l.flatMap(faitsCarte).filter(id => e.faits[id]?.vu !== undefined); return { th, nom: THEMES[th].nom, sus: l.filter(c => e.cartes[c.id]).length, sur: l.length, dus: f.filter(id => aRevoir(e, id, jour)).length }; }); }
+function themes(e, jour) { return Object.keys(THEMES).map(th => { const l = cartesTheme(th), f = l.flatMap(c => faitsPour(e, c)).filter(id => e.faits[id]?.vu !== undefined), n = niveauCartes(e, l); return { th, nom: THEMES[th].nom, bonus: n.bonus, sus: n.l.filter(c => e.cartes[c.id]).length, sur: n.l.length, dus: f.filter(id => aRevoir(e, id, jour)).length }; }); }
 /* Les prochaines : d'abord les régions qu'il connaît le mieux, une seule région à la fois, articulations avant ligaments. */
 function neuvesTheme(e, th) {
-  const l = cartesTheme(th).filter(c => !e.cartes[c.id]); if (!l.length) return [];
+  const l = niveauCartes(e, cartesTheme(th).filter(c => !e.cartes[c.id])).l; if (!l.length) return [];   // son niveau d'abord, le bonus après
   if (th === "physio") return l.filter(c => PHY[c.ph].chap === PHY[l[0].ph].chap).slice(0, NEUVES);   // dans l'ordre des chapitres
-  if (th === "nerfs") { const g = l.filter(c => NERF[c.nf].fiche === NERF[l[0].nf].fiche); let n = 0; return g.slice(0, NEUVES).filter((c, i) => (n += c.faits.length) <= 10 || !i); }   // une fiche à la fois, et pas plus de 10 choses neuves
+  if (th === "nerfs") { const g = l.filter(c => NERF[c.nf].fiche === NERF[l[0].nf].fiche); let n = 0; return g.slice(0, NEUVES).filter((c, i) => (n += faitsPour(e, c).length) <= 10 || !i); }   // une fiche à la fois, et pas plus de 10 choses neuves
   if (l.every(c => c.r === "exosplus")) return l.filter(c => EXO[c.x].fam === EXO[l[0].x].fam).slice(0, NEUVES);   // les exos en plus viennent après ceux du cours, famille par famille
   const connu = r => { const m = D.muscles.filter(x => x.r === r && x.e); return m.filter(x => e.cartes[`m${x.n}.1`]).length / m.length; }, rang = r => REGIONS.findIndex(x => x[0] === r), type = l.some(c => c.t === "art") ? "art" : l[0].t;
   const r = uniq(l.filter(c => c.t === type && c.r !== "exosplus").map(c => c.r)).sort((a, b) => connu(b) - connu(a) || rang(a) - rang(b))[0]; return l.filter(c => c.t === type && c.r === r).slice(0, NEUVES);
@@ -615,15 +633,17 @@ const FICHES = [], MATIERES = [];
   for (const [nom, l] of EXOS_PAR) pose("exos", nom, C.filter(c => c.t === "exo" && l.includes(c.r)));
   D.familles.forEach((nom, i) => pose("exos", nom, C.filter(c => c.t === "exo" && EXO[c.x].plus && EXO[c.x].fam === i)));
   D.nerfs.fiches.forEach((nom, i) => pose("nerfs", nom, C.filter(c => c.t === "nerf" && NERF[c.nf].fiche === i)));
-  for (const f of D.physio.fiches) pose("p-" + f.chap, f.titre, f.notions.map(x => CARTES["p." + x]).filter(Boolean), { fig: f.fig }); }
-const FICHE = Object.fromEntries(FICHES.map(f => [f.id, f]));
+  for (const f of D.physio.fiches) pose("p-" + f.chap, f.titre, f.notions.map(x => CARTES["p." + x]).filter(Boolean), { fig: f.fig, rang: f.rang }); }
+for (const f of FICHES) f.rang = f.s === "nerfs" ? 2 : f.rang || 1;
+const FICHE = Object.fromEntries(FICHES.map(f => [f.id, f])), RANG = {}; for (const f of FICHES) for (const c of f.cartes) RANG[c] = f.rang;
+const rangCarte = c => RANG[c.id] || 1, enBonus = (e, f) => f.rang > durete(e).rang;
 /* Les faits d'une fiche. Pour un muscle : le nom, l'action, l'insertion et la terminaison. */
 const faitsFiche = f => uniq(f.cartes.flatMap(c => f.muscles ? [1, 2].flatMap(p => CARTES[`m${CARTES[c].n}.${p}`]?.faits || []) : faitsCarte(CARTES[c])));
 const sourcesDe = f => uniq(f.cartes.flatMap(c => D.refs[f.muscles ? "m" + CARTES[c].n : c] || [])).map(i => D.sources[i]);
 const TAILLE_FICHE = 10;
 /* 10 questions. D'abord un fait par sujet, les plus fragiles devant. En physiologie et pour les nerfs, chaque fait passe au moins une fois : la fiche compte alors comme apprise. */
 function choixFiche(e, f, jour, r) {
-  const tous = faitsFiche(f), phy = f.s.startsWith("p-") || f.s === "nerfs", n = phy ? Math.max(Math.min(TAILLE_FICHE, 2 * tous.length), tous.length) : Math.min(TAILLE_FICHE, 2 * tous.length), l = [], fois = {};
+  const tous = faitsFiche(f).filter(id => demande(e, id)), phy = f.s.startsWith("p-") || f.s === "nerfs", n = phy ? Math.max(Math.min(TAILLE_FICHE, 2 * tous.length), tous.length) : Math.min(TAILLE_FICHE, 2 * tous.length), l = [], fois = {};
   while (l.length < n) { const reste = tous.filter(id => l.filter(x => x === id).length === Math.floor(l.length / tous.length)).map(id => { const x = e.faits[id]; return [id, (x?.vu !== undefined ? (aRevoir(e, id, jour) ? 3 : 0) - Math.min(x.e, 3) * .5 : duCorps(id) ? 1 : 3) - 4 * (fois[sujet(FAITS[id])] || 0) + (FAITS[id].k === "phyq" && passage(e, f.id) ? 5 : 0) + r() * 2]; }).sort((a, b) => b[1] - a[1]); const id = reste[0][0]; fois[sujet(FAITS[id])] = (fois[sujet(FAITS[id])] || 0) + 1; l.push(id); }
   return l;
 }
@@ -637,7 +657,7 @@ const aProuver = (e, id, jour) => passage(e, id) > 0 && e.lues[id].du <= jour;
 const fichesDues = (e, jour) => FICHES.filter(f => aProuver(e, f.id, jour)).sort((a, b) => e.lues[a.id].du - e.lues[b.id].du);
 const lireFiche = (e, id, jour) => { const l = e.lues = e.lues || {}; l[id] = { ...(l[id] || { n: 0 }), lu: jour }; };
 function noterFiche(e, s, jour) {
-  const l = e.lues = e.lues || {}, a = l[s.fiche] || { n: 0 }, x = { ...a }, bon = s.justes / s.total >= SEUIL; let suite;
+  const l = e.lues = e.lues || {}, a = l[s.fiche] || { n: 0 }, x = { ...a }, bon = s.justes / s.total >= seuil(e); let suite;
   if (x.total === undefined || s.justes / s.total >= x.justes / x.total) Object.assign(x, { jour, justes: s.justes, total: s.total });
   if (!a.n) { if (bon) { x.n = 1; x.du = jour + 1; suite = "frais"; } else suite = "relire"; }
   else if (a.du > jour) suite = "tot";                                                             // un entraînement en plus : rien à prouver, rien à perdre
@@ -679,21 +699,21 @@ function composer_(e, quoi, jour, r) {
     for (let i = 0; i < n; i++) { const id = tous[i % tous.length], q = P(id, { sauf: vus[id] || [], palier: Math.max(1, quoi.etape.p) }); if (q) { (vus[id] = vus[id] || []).push(q.t); qs.push(q); } }
     return { ...base, etape: quoi.etape.id, titre: `Tu connais déjà ? ${NOM_REGION[quoi.etape.r]}`, sansReprise: true, items: etale(qs).map(q => Q(q)) };
   }
-  if (quoi.type === "examen") return { ...base, titre: "Examen blanc", sansReprise: true, secret: true, items: etale(melange(faitsExamen(e, r).map(id => P(id, { palier: 3 })).filter(Boolean), r)).map(q => Q(q)) };
+  if (quoi.type === "examen") return { ...base, titre: "Examen blanc", sansReprise: true, secret: true, items: etale(melange(durete(e).cran ? poserTous(e, faitsExamen(e, r), id => Math.max(1, niveauDe(e, id)), { r, version }).map(x => x.q) : faitsExamen(e, r).map(id => P(id, { palier: 3 })).filter(Boolean), r)).map(q => Q(q)) };
   if (quoi.type === "zone") {
-    let place = MAX_REVISIONS - ((e.jours[jour] || {}).revisions || 0); const g = sacDu(e, jour, [quoi.zone]);
-    const qs = durs(faitsZone(e, jour, quoi.zone, r), q => aRevoir(e, q.f, jour) && place-- > 0 ? { rev: true } : {});   // ce qui était prévu aujourd'hui compte dans les 40
+    let place = revMax(e, jour) - ((e.jours[jour] || {}).revisions || 0); const g = sacDu(e, jour, [quoi.zone]);
+    const qs = durs(faitsZone(e, jour, quoi.zone, r), q => aRevoir(e, q.f, jour) && place-- > 0 ? { rev: true } : {});   // ce qui était prévu aujourd'hui compte dans les rappels du jour
     return { ...base, zone: quoi.zone, titre: `Révision ${NOM_REGION[quoi.zone].toLowerCase()}`, items: [...etaleItems(qs), ...(g ? [sac(e, g)] : [])] };
   }
   if (quoi.type === "fiche") {   // un fait d'anatomie pas encore vu en leçon ne compte pas : le chemin et les révisions ne bougent pas
-    const f = FICHE[quoi.fiche], vus = {}; let place = f.s.startsWith("p-") || f.s === "nerfs" ? 0 : MAX_REVISIONS - ((e.jours[jour] || {}).revisions || 0);
-    const n = passage(e, f.id), ids = choixFiche(e, f, jour, r), vu = new Set();
-    const l = n ? poserTous(e, ids, () => Math.min(NIVEAUX, n), { r, version, part: .4 }) : ids.map(id => { const q = P(id, { palier: 3, sauf: vus[id] || [] }); if (q) (vus[id] = vus[id] || []).push(q.t); return q && { q }; }).filter(Boolean);
-    const qs = l.map(x => { const id = x.q.f, premier = !vu.has(id); vu.add(id); return Q(x.q, { ...(n ? { niv: x.niv } : {}), ...(duCorps(id) && e.faits[id]?.vu === undefined ? { blanc: true } : premier && duCorps(id) && e.faits[id]?.vu !== undefined && aRevoir(e, id, jour) && place-- > 0 ? { rev: true } : {}) }); });
+    const f = FICHE[quoi.fiche], vus = {}; let place = f.s.startsWith("p-") || f.s === "nerfs" ? 0 : revMax(e, jour) - ((e.jours[jour] || {}).revisions || 0);
+    const n = passage(e, f.id), d = durete(e), ids = choixFiche(e, f, jour, r), vu = new Set(), monte = n > 0 || d !== DURETES.bp;
+    const l = monte ? poserTous(e, ids, () => Math.min(d.haut, Math.max(1, n) + d.cran), { r, version, part: d.ecrits + .1 }) : ids.map(id => { const q = P(id, { palier: 3, sauf: vus[id] || [] }); if (q) (vus[id] = vus[id] || []).push(q.t); return q && { q }; }).filter(Boolean);
+    const qs = l.map(x => { const id = x.q.f, premier = !vu.has(id); vu.add(id); return Q(x.q, { ...(monte ? { niv: x.niv } : {}), ...(duCorps(id) && e.faits[id]?.vu === undefined ? { blanc: true } : premier && duCorps(id) && e.faits[id]?.vu !== undefined && aRevoir(e, id, jour) && place-- > 0 ? { rev: true } : {}) }); });
     return { ...base, fiche: f.id, passage: n, titre: f.titre, items: etaleItems(qs) };
   }
   if (quoi.type === "theme") {
-    const neufs = neuvesTheme(e, quoi.theme), nf = neufs.flatMap(faitsCarte), tous = cartesTheme(quoi.theme).flatMap(faitsCarte).filter(id => !nf.includes(id) && e.faits[id]?.vu !== undefined), vus = {}; let place = ["physio", "nerfs"].includes(quoi.theme) ? 0 : MAX_REVISIONS - ((e.jours[jour] || {}).revisions || 0);
+    const neufs = neuvesTheme(e, quoi.theme), nf = neufs.flatMap(c => faitsPour(e, c)), tous = cartesTheme(quoi.theme).flatMap(c => faitsPour(e, c)).filter(id => !nf.includes(id) && e.faits[id]?.vu !== undefined), vus = {}; let place = ["physio", "nerfs"].includes(quoi.theme) ? 0 : revMax(e, jour) - ((e.jours[jour] || {}).revisions || 0);
     const pose = id => { const q = P(id, { palier: 3, sauf: vus[id] || [] }); if (q) (vus[id] = vus[id] || []).push(q.t); return q; }, items = [];
     for (const c of neufs) { items.push({ t: "fiche", c: c.id }); const q = pose(c.faits[0]); if (q) items.push(Q(q)); }
     const mix = nf.filter(id => !vus[id]).map(pose).filter(Boolean), note = id => { const x = e.faits[id]; return (aRevoir(e, id, jour) ? 6 : 0) + (x.e ? 0 : 3) - Math.min(x.e, 5) - (x.vu === jour ? 5 : 0) + r() * 3; };
@@ -703,8 +723,8 @@ function composer_(e, quoi, jour, r) {
   }
   if (quoi.type === "libre") return { ...base, titre: "Points faibles", items: etaleItems(durs(quoi.faits, {})) };
   if (quoi.type === "quiz") {
-    const tous = quoi.etape.cartes.flatMap(c => c.faits), f = []; while (f.length < TAILLE_QUIZ) f.push(...melange(tous, r)); const vus = {};
-    const qs = f.slice(0, TAILLE_QUIZ).map(id => { const q = P(id, { sauf: vus[id] || [], palier: quoi.etape.p }); (vus[id] = vus[id] || []).push(q.t); return q; });
+    const tous = quoi.etape.cartes.flatMap(c => c.faits), f = []; const d = durete(e); while (f.length < d.quiz) f.push(...melange(tous, r)); const vus = {}, l = f.slice(0, d.quiz);
+    const qs = d.cran ? poserTous(e, l, () => 1 + d.cran, { r, version }).map(x => x.q) : l.map(id => { const q = P(id, { sauf: vus[id] || [], palier: quoi.etape.p }); (vus[id] = vus[id] || []).push(q.t); return q; });
     return { ...base, etape: quoi.etape.id, titre: `Quiz ${NOM_REGION[quoi.etape.r].toLowerCase()}`, sansReprise: true, items: [...(appris(e, quoi.etape.r).length >= MIN_SAC ? [sac(e, quoi.etape.r)] : []), ...etale(melange(qs, r)).map(q => Q(q))] };
   }
   if (quoi.type === "rattrapage") {
@@ -764,7 +784,7 @@ function finir(e, s, jour) {
   if (s.type === "lecon") { for (const c of s.cartes) e.cartes[c] = jour; j.seances = (j.seances || 0) + 1; }
   if (s.type === "saut") {
     const x = etapes(e).find(x => x.id === s.etape), pose = s.items.filter(i => i.t === "q"), faux = new Set(pose.filter(i => !i.juste).map(i => i.q.f)), vus = new Set(pose.map(i => i.q.f));
-    b.reussi = s.justes / s.total >= SEUIL; const su = aFaire(e, x).filter(c => b.reussi || c.faits.every(f => vus.has(f) && !faux.has(f)));
+    b.reussi = s.justes / s.total >= seuil(e); const su = aFaire(e, x).filter(c => b.reussi || c.faits.every(f => vus.has(f) && !faux.has(f)));
     const large = Math.min(7, plafond(resteJours(e, jour))); let k = 0;
     for (const c of su) { e.cartes[c.id] = jour; for (const f of c.faits) if (!e.faits[f]) e.faits[f] = { e: 1, ok: 0, ko: 0, vu: jour, du: jour + 1 + (k++ % large) }; }   // pas encore posés : on les vérifie dans la semaine
     (e.sauts = e.sauts || {})[x.id] = b.reussi ? "ok" : "non"; if (b.reussi && x.quiz) e.quiz[x.id] = { ok: jour };
@@ -778,11 +798,11 @@ function finir(e, s, jour) {
     const l = s.items.filter(x => x.juste === false).map(x => ({ q: x.q, rep: x.rep })); b.rates = l.length; e.correction = l.length ? { i: 0, l } : null;
   }
   if (s.type === "quiz") {
-    b.reussi = s.justes / s.total >= SEUIL; const rates = uniq(s.items.filter(x => x.t === "q" && x.juste === false).map(x => x.q.f));
+    b.reussi = s.justes / s.total >= seuil(e); b.faut = Math.ceil(s.total * seuil(e) - 1e-9); const rates = uniq(s.items.filter(x => x.t === "q" && x.juste === false).map(x => x.q.f));
     e.quiz[s.etape] = b.reussi ? { ok: jour } : { rates }; b.rates = rates.length; j.seances = (j.seances || 0) + 1;
   }
   if (s.type === "rattrapage") {
-    const c = s.items.filter(x => x.compte), ok = c.filter(x => x.juste).length; b.reussi = ok / c.length >= SEUIL;
+    const c = s.items.filter(x => x.compte), ok = c.filter(x => x.juste).length; b.reussi = ok / c.length >= Math.min(SEUIL, seuil(e));
     e.quiz[s.etape] = b.reussi ? { ok: jour } : { rates: uniq(c.filter(x => !x.juste).map(x => x.q.f)) }; b.rates = c.length - ok; j.seances = (j.seances || 0) + 1;
   }
   j.fini = (j.fini || 0) + 1; photo(e, jour); e.serie = serieApres(e.serie, jour); b.serie = e.serie.n; return b;
@@ -846,7 +866,7 @@ function testAppliquer(e, t, jour) {
 /* ---------- Où il en est ----------
    Appris = la leçon est faite. Retenu = encore su au rappel J7, la seule vraie preuve. Le programme = ce qu'il faut avoir vu pour l'examen. */
 const RETENU = PREMIERS + 1, MARGE = 14, MIN_JOURS = 3;
-const part = (e, cartes) => { let a = 0, k = 0; for (const c of cartes) if (e.cartes[c.id]) { a++; k += c.faits.filter(f => (e.faits[f] || {}).e >= RETENU).length / c.faits.length; } return { appris: a, retenu: k, sur: cartes.length }; };
+const part = (e, cartes) => { let a = 0, k = 0; for (const c of cartes) if (e.cartes[c.id]) { const l = c.faits.filter(f => demande(e, f)); a++; k += l.filter(f => (e.faits[f] || {}).e >= RETENU).length / l.length; } return { appris: a, retenu: k, sur: cartes.length }; };
 const programme = (e, jour) => { const fond = aFond(e, jour); return uniq(etapes(e, { ouvertes: REGIONS.map(x => x[0]) }).filter(x => fond || x.p < 3).flatMap(x => x.cartes)); };
 const pct = (a, b) => b ? a < b ? Math.min(99, Math.round(100 * a / b)) : 100 : 0;   // 100 % seulement quand tout y est
 function progres(e, jour) {
@@ -859,8 +879,8 @@ function progres(e, jour) {
   const etat = t.appris === t.sur ? "fini" : reste <= 0 ? "passe" : vecus < MIN_JOURS ? "tot" : !faites ? "arret" : prevu <= fin ? "bien" : prevu < examen ? "juste" : "retard";
   const h = e.histo || {}, avant = Object.keys(h).map(Number).filter(d => d <= jour - 7).sort((a, b) => b - a)[0], il7 = courbe.length > 7 ? courbe[courbe.length - 8][1] : null, appris = pct(t.appris, t.sur), retenu = pct(t.retenu, t.sur);
   const ligne = (nom, cartes) => { const x = part(e, cartes); return { nom, appris: pct(x.appris, x.sur), retenu: pct(x.retenu, x.sur), n: x.appris, sur: x.sur }; };
-  const parties = [...ZONES.map(z => ligne(NOM_REGION[z], P.filter(c => c.r === z)))], C = Object.values(CARTES), plus = [ligne("Exos", C.filter(c => c.t === "exo")), ligne("Ligaments et tendons", C.filter(c => c.t === "lig")), ligne("Nerfs", C.filter(c => c.t === "nerf")), ligne("Physiologie", C.filter(c => c.t === "phy"))];
-  return { appris, retenu, n: t.appris, sur: t.sur, debut, fin, examen, reste, courbe, etat, prevu, parJour, manque, vecus, objectif: reste > 0 ? objectif(e, jour) : 0, plusAppris: il7 === null ? null : appris - il7, plusRetenu: avant === undefined ? null : retenu - h[avant][1], parties, plus, fiches: { n: FICHES.filter(f => acquise(e, f.id)).length, sur: FICHES.length }, examens: (e.examens || []).map(x => pct(x.justes, x.total)) };
+  const parties = [...ZONES.map(z => ligne(NOM_REGION[z], P.filter(c => c.r === z)))], C = Object.values(CARTES), plus = [["Exos", "exo"], ["Ligaments et tendons", "lig"], ["Nerfs", "nerf"], ["Physiologie", "phy"]].map(([nom, t]) => [nom, niveauCartes(e, C.filter(c => c.t === t))]).filter(([, n]) => !n.bonus || n.l.some(c => e.cartes[c.id])).map(([nom, n]) => ligne(n.bonus ? nom + " (bonus)" : nom, n.l));
+  return { appris, retenu, n: t.appris, sur: t.sur, debut, fin, examen, reste, courbe, etat, prevu, parJour, manque, vecus, objectif: reste > 0 ? objectif(e, jour) : 0, plusAppris: il7 === null ? null : appris - il7, plusRetenu: avant === undefined ? null : retenu - h[avant][1], parties, plus, fiches: { n: FICHES.filter(f => acquise(e, f.id)).length, sur: FICHES.filter(f => !enBonus(e, f) || acquise(e, f.id)).length }, examens: (e.examens || []).map(x => pct(x.justes, x.total)) };
 }
 /* Une photo par jour : le « retenu » bouge avec les oublis, on ne pourrait pas le recalculer plus tard. */
 function photo(e, jour) { const t = part(e, programme(e, jour)); (e.histo = e.histo || {})[jour] = [pct(t.appris, t.sur), pct(t.retenu, t.sur)]; }
@@ -868,5 +888,5 @@ function photo(e, jour) { const t = part(e, programme(e, jour)); (e.histo = e.hi
 const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "livres", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {}, lues: {}, histo: {}, pause: null });
 function etatValide(x) { return !!x && x.v === 1 && ["reglages", "faits", "cartes", "quiz", "jours", "serie"].every(k => x[k] && typeof x[k] === "object") && /^\d{4}-\d\d-\d\d$/.test(x.reglages.examen) && ["cours", "livres"].includes(x.reglages.version); }
 
-racine.Moteur = { NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu };
+racine.Moteur = { DURETES, durete, enBonus, demande, faitsPour, revMax, seuil, NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu };
 })(typeof window !== "undefined" ? window : globalThis);
