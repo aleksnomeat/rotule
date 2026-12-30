@@ -90,8 +90,17 @@ function accueil() {
   nettoie(); const j = auj(), reste = X.resteJours(E, j), [su, tot] = X.musclesSus(E);
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="chemin" aria-label="Voir le chemin">${I.chemin}</button><span class="marque">Rotule</span><button class="rond" id="reg" aria-label="Réglages">${I.reglages}</button></div>
   ${boutonSerie(j)}<p class="ligne">${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${su} muscle${su > 1 ? "s" : ""} ★ sur ${tot}</p>
-  ${corps(n => X.eclat(E, n, j))}<button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button></section>`);
-  surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie());
+  ${corps(n => X.eclat(E, n, j))}<button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><button class="lien" id="zones">Réviser une partie du corps</button></section>`);
+  surClic("#zones", ecranZones); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie());
+}
+
+/* ---------- Réviser une partie du corps, au choix ---------- */
+function ecranZones() {
+  const j = auj(), l = X.zones(E, j), rien = !l.some(z => z.ouvert);
+  montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Révision</span><span class="rond"></span></div>
+  <h1 class="question">Tu veux réviser quoi ?</h1><p class="doux petit">${rien ? "Fais ta première leçon avec « Continuer ». Ensuite tu pourras réviser ici." : "15 questions au plus, sur ce que tu as déjà appris."}</p>${corps(n => X.eclat(E, n, j))}
+  <div class="zones">${l.map(z => `<button class="option" data-z="${z.r}"${z.ouvert ? "" : " disabled"}>${esc(z.nom)}<small>${!z.ouvert ? "Pas encore appris" : z.dus ? `${z.dus} à revoir` : "À jour"}</small></button>`).join("")}</div></section>`);
+  surClic("#ret", accueil); app.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { X.lancerZone(E, b.dataset.z, auj()); garde(); suite(); });
 }
 
 /* ---------- La série de jours ---------- */
@@ -251,18 +260,18 @@ function ecranSac(it, o) {
 /* ---------- Fin de séance ---------- */
 function bilan() {
   const s = E.seance, j = auj(), etape = s.etape, avant = Object.fromEntries(D.muscles.map(m => [m.n, X.eclat(E, m.n, j)]));
-  const premiere = !faitAuj(j), b = X.finir(E, s, j); E.seance = null; garde();
+  const premiere = !faitAuj(j), b = X.finir(E, s, j); X.fermer(E); garde();
   const vus = [...new Set(s.items.map(i => i.t === "fiche" ? X.CARTES[i.c]?.n : null).filter(Boolean))], rate = b.reussi === false;
   if (!rate) son(SON_FIN);
-  const region = (etape || "").split(".")[0], fini = b.reussi && X.regionFinie(E, region);
-  const titre = s.type === "quiz" ? (rate ? "Pas encore" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Quiz réussi") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "libre" ? "Bien joué" : "Leçon finie";
+  const region = s.zone || (etape || "").split(".")[0], fini = b.reussi && X.regionFinie(E, region);
+  const titre = s.type === "quiz" ? (rate ? "Pas encore" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Quiz réussi") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "libre" ? "Bien joué" : "Leçon finie";
   const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os" : `, palier ${etape.split(".")[1]}`}`;
   const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait 12 sur 15. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j);
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}
   ${corps(n => X.eclat(E, n, j), zoom)}
-  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${!["revisions", "libre", "examen"].includes(s.type) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
+  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${!["revisions", "libre", "examen", "zone"].includes(s.type) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">J'arrête là pour l'instant</button></section>`);
   const puis = f => premiere ? () => { son(SON_FIN); ecranSerie(f); } : f;   // 1re séance du jour : on montre la série
   surClic("#go", puis(lance)); surClic("#stop", puis(accueil));

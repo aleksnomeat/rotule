@@ -345,6 +345,7 @@ const TAILLE_QUIZ = 15, SEUIL = .8;
 const palierDe = f => ({ nom: 1, act: 1, ins: 2, ter: 2, sec: 3, exo: 3, exoplan: 3 }[f.k] || 1);
 // évite deux questions de suite sur le même muscle quand c'est possible
 function etale(l) { const s = [], reste = [...l]; const cle = q => { const f = FAITS[q.f]; return f.n || f.o || f.c || f.x; }; while (reste.length) { const p = s.length && cle(s[s.length - 1]); let i = reste.findIndex(q => cle(q) !== p); if (i < 0) i = 0; s.push(reste.splice(i, 1)[0]); } return s; }
+const etaleItems = l => { const o = etale(l.map(i => i.q)); return o.map(q => l.find(i => i.q === q)); };
 function anciens(e, jour, n, sauf, r, region) {
   const l = Object.entries(e.faits).filter(([id, x]) => FAITS[id] && x.vu !== undefined && !sauf.includes(id));
   return l.map(([id, x]) => [id, (x.du <= jour ? 4 : 0) + (x.e ? 0 : 3) - x.e + (FAITS[id].r === region ? 2 : 0) + r() * 2]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
@@ -373,6 +374,23 @@ function finirSac(e, s, it, jour) {
 }
 /* Fais-le : le geste avec son corps, puis toucher le muscle. Pas le cou (on ne force pas dessus) ni le plancher pelvien. */
 const gestePossible = f => f.k === "act" && f.n !== 16 && !f.code.startsWith("cou.") && planDe(f.code) !== "Soutien" && vuesDe(f.n).some(v => v.m.length >= 2);
+/* Réviser une partie du corps, au choix : seulement ce qu'il a déjà appris dans cette région.
+   D'abord ce qui est à revoir, puis ce qui est fragile, sans rester bloqué sur le même muscle. */
+const MIN_ZONE = 5, TAILLE_ZONE = 15, vusDe = (e, reg) => faitsVus(e).filter(id => FAITS[id].r === reg), aRevoir = (e, id, jour) => e.faits[id].du <= jour && e.faits[id].vu < jour;
+function zones(e, jour) { return ZONES.map(r => { const l = vusDe(e, r); return { r, nom: NOM_REGION[r], vus: l.length, ouvert: l.length >= MIN_ZONE, dus: l.filter(id => aRevoir(e, id, jour)).length }; }); }
+function faitsZone(e, jour, reg, r = Math.random) {
+  const cle = id => { const f = FAITS[id]; return f.n || f.o || f.c || f.x; }, fois = {}, l = [];
+  const reste = vusDe(e, reg).map(id => { const x = e.faits[id]; return [id, (aRevoir(e, id, jour) ? 6 : 0) + (x.e ? 0 : 3) - Math.min(x.e, 5) - (x.vu === jour ? 5 : 0) + r() * 3]; });
+  while (l.length < TAILLE_ZONE && reste.length) { let m = 0; const note = i => reste[i][1] - 2.5 * (fois[cle(reste[i][0])] || 0); for (let i = 1; i < reste.length; i++) if (note(i) > note(m)) m = i; const id = reste.splice(m, 1)[0][0]; fois[cle(id)] = (fois[cle(id)] || 0) + 1; l.push(id); }
+  return l;
+}
+/* La séance en cours (leçon, quiz…) est mise de côté, puis reprise après la révision. */
+function lancerZone(e, reg, jour, r = Math.random) {
+  if (e.seance && e.seance.type === "zone" && e.seance.zone === reg) return e.seance;
+  if (e.seance && e.seance.type !== "zone") e.pause = e.seance;
+  return e.seance = composer(e, { type: "zone", zone: reg }, jour, r);
+}
+function fermer(e) { e.seance = e.pause || null; e.pause = null; }
 function composer(e, quoi, jour, r = Math.random) { return cacher(e, composer_(e, quoi, jour, r)); }
 function composer_(e, quoi, jour, r) {
   const version = e.reglages.version, base = { type: quoi.type, jour, i: 0, justes: 0, total: 0, points: 0, reprises: {}, notes: {}, avant: null };
@@ -385,6 +403,11 @@ function composer_(e, quoi, jour, r) {
     return { ...base, etape: quoi.etape.id, titre: `Tu connais déjà ? ${NOM_REGION[quoi.etape.r]}`, sansReprise: true, items: etale(qs).map(q => Q(q)) };
   }
   if (quoi.type === "examen") return { ...base, titre: "Examen blanc", sansReprise: true, secret: true, items: etale(melange(faitsExamen(e, r).map(id => P(id, { palier: 3 })).filter(Boolean), r)).map(q => Q(q)) };
+  if (quoi.type === "zone") {
+    let place = MAX_REVISIONS - ((e.jours[jour] || {}).revisions || 0); const g = sacDu(e, jour, [quoi.zone]);
+    const qs = faitsZone(e, jour, quoi.zone, r).map(id => P(id, { palier: 3 })).filter(Boolean).map(q => Q(q, aRevoir(e, q.f, jour) && place-- > 0 ? { rev: true } : {}));   // ce qui était prévu aujourd'hui compte dans les 40
+    return { ...base, zone: quoi.zone, titre: `Révision ${NOM_REGION[quoi.zone].toLowerCase()}`, items: [...etaleItems(qs), ...(g ? [sac(e, g)] : [])] };
+  }
   if (quoi.type === "libre") return { ...base, titre: "Points faibles", items: etale(quoi.faits.map(id => P(id, { palier: 3 })).filter(Boolean)).map(q => Q(q)) };
   if (quoi.type === "quiz") {
     const tous = quoi.etape.cartes.flatMap(c => c.faits), f = []; while (f.length < TAILLE_QUIZ) f.push(...melange(tous, r)); const vus = {};
@@ -525,8 +548,8 @@ function testAppliquer(e, t, jour) {
   return b;
 }
 
-const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "cours", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {} });
+const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "cours", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {}, pause: null });
 function etatValide(x) { return !!x && x.v === 1 && ["reglages", "faits", "cartes", "quiz", "jours", "serie"].every(k => x[k] && typeof x[k] === "object") && /^\d{4}-\d\d-\d\d$/.test(x.reglages.examen) && ["cours", "livres"].includes(x.reglages.version); }
 
-racine.Moteur = { D, M, OS, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu };
+racine.Moteur = { D, M, OS, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu };
 })(typeof window !== "undefined" ? window : globalThis);

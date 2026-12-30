@@ -57,6 +57,10 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .option.court{min-height:58px}
 .option:active{border-color:var(--violet)}
 
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.zones .option{min-height:62px;padding:8px 14px;font-size:17px;line-height:1.2} .zones .option:first-child{grid-column:1/-1}
+.zones .option:disabled{background:none;color:var(--gris)}
+
 /* séance */
 .barre{display:flex;align-items:center;gap:8px;flex:none;margin:0 -8px 4px}
 .jauge{flex:1;height:12px;border-radius:9px;background:var(--creme);overflow:hidden;margin-right:12px}
