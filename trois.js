@@ -2,7 +2,7 @@
 (() => {
 "use strict";
 const COULEURS = ["#b9563d", "#3f7396", "#5e8a5a", "#c08a2b", "#654e73", "#b85c86", "#2f8583"];   // une par muscle de la vue, 7 au plus
-const C_OS = [.93, .885, .78], C_VIOLET = [.29, .145, .41], VERT = [.16, .5, .3], ROUGE = [.72, .2, .17];
+const C_OS = [.93, .885, .78], C_RUBAN = [.42, .2, .6], C_VIOLET = [.29, .145, .41], VERT = [.16, .5, .3], ROUGE = [.72, .2, .17];
 const G = () => window.CORPS3D, a3d = n => !!G()?.pieces[n];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const c = document.createElement("canvas"); c.className = "toile";
@@ -58,8 +58,8 @@ function rotation() {
   const X = [c1, -s1, 0], Y = [s1 * c2, c1 * c2, -s2], Z = [s1 * s2, c1 * s2, c2];   // l'écran : droite, profondeur, haut
   return [X.map((x, i) => c3 * x - s3 * Y[i]), X.map((x, i) => s3 * x + c3 * Y[i]), Z];
 }
-function matrice([X, Y, Z]) {
-  const w = c.width, h = c.height, H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
+function matrice([X, Y, Z], w) {
+  const h = c.height, H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
   return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X), -sy * d(Z), -p * d(Y), 1]);
 }
 function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = [1, 1, 1]) {
@@ -73,13 +73,19 @@ function redessine() { if (!demande) demande = requestAnimationFrame(() => { dem
 function peins() {
   if (!gl || !vue || !c.isConnected) return;
   const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true);
-  const rot = rotation(); gl.uniformMatrix4fv(u.m, false, matrice(rot)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i])));
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true);
+  if (!vue.double) { gl.viewport(0, 0, w, h); return scene(w); }
+  const m = w >> 1, tour = vue.tour; gl.viewport(0, 0, m, h); scene(m); gl.viewport(m, 0, m, h); vue.tour = tour + Math.PI; scene(m); vue.tour = tour; gl.viewport(0, 0, w, h);
+}
+function scene(large) {
+  const rot = rotation(); gl.uniformMatrix4fv(u.m, false, matrice(rot, large)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i])));
   for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...C_OS, 1]); for (const k of vue.os) os(k, [.55, .36, .72, 1]);
   for (const n of vue.pleins) trace(piece(n), [...(vue.marques[n] || vue.teintes[n]), 1], true);
-  for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
+  for (const o of vue.rubans) trace(o, [...C_RUBAN, 1]);
+  if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
   // en transparence : les os qui cacheraient le muscle, et les muscles voisins
   if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.teintes[n], .17)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
+  if (vue.dessus) { gl.clear(gl.DEPTH_BUFFER_BIT); for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 46)); }   // le point d'une articulation est entre les os : on le montre à travers
 }
 /* Quel muscle est à cet endroit de l'écran ? Le plus proche dans un rond de 44 px. Chaque muscle a son code en rouge, vert, bleu : 7 au plus. */
 const code = i => [i + 1 & 1, i + 1 >> 1 & 1, i + 1 >> 2 & 1];
@@ -114,6 +120,7 @@ const VUES = {
   "cheville-pied-1": { t: 200, os: [...JAMBE, ...PIED] }, "cheville-pied-2": { t: 220, os: [...JAMBE, ...PIED] }, "cheville-pied-3": { t: 60, os: [...JAMBE, ...PIED] }, "cheville-pied-4": { t: 28, pente: -90, os: [...JAMBE.slice(3), ...PIED] },
 };
 const S_HANCHE = [...BASSIN, "lombaires", "disques", ...JAMBE.slice(1)], S_TRONC = [...COLONNE, ...THORAX, ...BASSIN], S_EPAULE = [...COLONNE, ...THORAX, ...EPAULES], S_BRAS = [...EPAULES, "sternum", "manubrium"], S_COUDE = [...BRAS, ...MAIN], S_MAIN = ["radius", "ulna", ...MAIN], S_PIED = [...JAMBE.slice(3), ...PIED], S_TETE = [...TETE, ...COLONNE, ...THORAX, "~clavicule", "~scapula"];
+const SQ = { JAMBE, GENOU_NU: ["femur", "tibia", "fibula"], S_HANCHE, S_TRONC, S_EPAULE, S_BRAS, S_COUDE, S_MAIN, S_PIED, S_TETE, TOUT: [...TETE, ...COLONNE, ...THORAX, ...BASSIN, ...BRAS.map(k => ["radius", "ulna", "humerus"].includes(k) ? k : "~" + k), ...MAIN, ...JAMBE.slice(1), ...PIED] };
 /* Où regarder pour chaque os et repère. tour : degrés, 0 = de face, 180 = de dos, + = vers le côté latéral. Points en mm, pris sur le modèle et relus à l'œil. */
 const POINTS = {
   "os-coxal": { squelette: JAMBE, os: ["os-coxal"], tour: 0, air: 1.5 }, femur: { squelette: JAMBE, os: ["femur"], tour: 0 }, rotule: { squelette: JAMBE, os: ["rotule"], tour: 0, haut: 230 }, tibia: { squelette: JAMBE, os: ["tibia"], tour: 0 }, fibula: { squelette: JAMBE, os: ["fibula"], tour: 25 },
@@ -183,18 +190,34 @@ const POINTS = {
   "mastoide": { squelette: S_TETE, tour: 110, haut: 260, points: [[-58.5, -43.4, 1500]] },
   "ligne-nucale": { squelette: S_TETE, tour: 155, haut: 260, points: [[-11.7, 9.1, 1513.4], [-25.9, 1, 1509.7], [-45.3, -14, 1511.8]] },
 };
+/* Articulations et ligaments : mêmes réglages, rangés dans les données. Le squelette « sans » enlève les os qui cachent. */
+const regard = id => { const a = window.Moteur.ART[id]; if (!a) return POINTS[id]; if (!a.trois) return null; const t = a.trois, moins = t.sans ? { THORAX }[t.sans] : [], v = t.voiles || []; return { ...t, squelette: SQ[t.sq].filter(k => !moins.includes(k) && !v.includes(k)), dessus: !!t.points }; };
+/* Un ligament ou un tendon : un ruban simplifié entre ses attaches, lissé par une courbe. */
+function lisse(l) { if (l.length < 3) return l; const o = []; for (let i = 0; i < l.length - 1; i++) { const a = l[i - 1] || l[i], b = l[i], c = l[i + 1], d = l[i + 2] || c; for (let k = 0; k < 6; k++) { const t = k / 6; o.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); } } return [...o, l[l.length - 1]]; }
+function tube(l, r) {
+  l = lisse(l); const p = [], ix = [], N = 10, nor = v => { const k = Math.hypot(...v) || 1; return v.map(x => x / k); }, croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; let u;
+  l.forEach((q, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], t = nor(b.map((x, j) => x - a[j])); u = nor(croix(u ? croix(t, u) : croix(t, Math.abs(t[2]) > .8 ? [1, 0, 0] : [0, 0, 1]), t)); const w = croix(t, u); for (let k = 0; k < N; k++) { const g = 2 * Math.PI * k / N; for (let j = 0; j < 3; j++) p.push(q[j] + r * (Math.cos(g) * u[j] + Math.sin(g) * w[j])); if (i < l.length - 1) { const s = i * N + k, n = i * N + (k + 1) % N; ix.push(s, n, s + N, n, n + N, s + N); } } });
+  const s = p.length / 3; p.push(...l[0], ...l[l.length - 1]); for (let k = 0; k < N; k++) ix.push(s, (k + 1) % N, k, s + 1, s - N + k, s - N + (k + 1) % N);
+  const f = new Float32Array(p), x = new Uint16Array(ix); return { v: tampon(gl.ARRAY_BUFFER, f), n: tampon(gl.ARRAY_BUFFER, normales(f, x)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x), nb: x.length, axe: [0, 0, 1], pied: [0, 0, 0] };
+}
+const anneau = ([c, r]) => Array.from({ length: 25 }, (_, i) => { const a = 2 * Math.PI * i / 24; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2]]; });
+const rubans = (id, p) => tampons["=" + id] ||= (p.anneau ? [anneau(p.anneau)] : p.bandes || []).map(l => tube(l, p.r || 3));
 const VUE_SEULE = { 16: 155, 35: 12, 96: 125, 3: -10, 15: -45, 70: 10 };   // l'angle d'un muscle montré seul, quand celui de sa vue le cache
 const deLaVue = id => window.Moteur.VUE[id].m, teintesDe = id => Object.fromEntries(deLaVue(id).map((n, i) => [n, rgb(COULEURS[i])]));
 /* Une vue peut avoir un muscle absent du modèle : lui reste en dessin, les autres se touchent en 3D. */
-const peut = d => { if (!G()) return false; if (d.mode === "point") return !!POINTS[d.os]; if (!VUES[d.vue] || !a3d(d.n)) return false; return d.mode !== "touche" || deLaVue(d.vue).filter(a3d).length >= 2; };
-const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="img" aria-label="${aria}" data-trois='${JSON.stringify(d)}'><span class="aide">Tourne avec le doigt</span></div>` : null;
+const peut = d => { if (!G()) return false; if (d.mode === "point") return !!regard(d.os); if (d.mode === "exo") return moteurs(d).every(a3d); if (!VUES[d.vue] || !a3d(d.n)) return false; return d.mode !== "touche" || deLaVue(d.vue).filter(a3d).length >= 2; };
+const moteurs = d => { const x = window.Moteur.EXO[d.x]; return d.seuls ? x.b : [...x.b, ...x.t]; }, C_BOUGE = rgb("#b9563d"), C_TIENT = rgb("#8fb3cc");
+const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="img" aria-label="${aria}" data-trois='${JSON.stringify(d)}'>${d.mode === "exo" ? '<span class="cote">Face</span><span class="cote dos">Dos</span>' : ""}<span class="aide">Tourne avec le doigt</span></div>` : null;
 
 let aTourne = false;
 function monte(racine) {
   const boite = racine.querySelector("[data-trois]"); if (!boite) { vue = null; return; }
   const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne) boite.querySelector(".aide").remove();
-  const v = { marques: {}, points: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
-  if (d.mode === "point") { const p = POINTS[d.os]; v.tour = p.tour; v.pente = p.pente || 0; v.os = p.os || []; v.squelette = p.squelette; v.points = p.points || []; Object.assign(v, p.haut && v.points.length ? { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut, large: 0 } : cadre((p.cadre || v.os).map(k => k.replace("~", "")), p.air || 1.12, p.haut)); if (p.centre) v.centre = p.centre; }
+  const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
+  if (d.mode === "exo") {   // les muscles d'un exo, de face et de dos en même temps
+    const x = window.Moteur.EXO[d.x], l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) ? C_BOUGE : C_TIENT])); const k = cadre(l, 1.15, 420); Object.assign(v, k, { large: k.large * .9 }); v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; }
+  else if (d.mode === "point") { const p = regard(d.os); v.osVoiles = p.voiles || []; v.dessus = p.dessus; v.rubans = p.bandes || p.anneau ? rubans(d.os, p) : []; if (p.pleins) { v.voiles = p.pleins; v.teintes = Object.fromEntries(p.pleins.map(n => [n, rgb("#b9563d")])); } const milieu = l => [0, 1, 2].map(i => (Math.min(...l.map(q => q[i])) + Math.max(...l.map(q => q[i]))) / 2);
+    if (v.rubans.length) p.centre = p.centre || (p.anneau ? p.anneau[0] : milieu(p.bandes.flat())); v.tour = p.tour; v.pente = p.pente || 0; v.os = p.os || []; v.squelette = p.squelette; v.points = p.points || []; Object.assign(v, p.haut && (v.points.length || v.rubans.length || p.centre) ? { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut, large: 0 } : cadre((p.cadre || v.os).map(k => k.replace("~", "")), p.air || 1.12, p.haut)); if (p.centre) v.centre = p.centre; }
   else { const V = VUES[d.vue], l = deLaVue(d.vue).filter(a3d), ici = VUE_SEULE[d.n]; v.tour = V.t; v.pente = V.pente || 0; v.squelette = V.os; v.osVoiles = V.v || []; v.teintes = teintesDe(d.vue);
     if (d.mode === "touche") { v.pleins = l; if (V.tt !== undefined) v.tour = V.tt; Object.assign(v, cadre(l, 1.08, 0, !!V.pente)); }
     else { v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n], 1, 0, !!V.pente); Object.assign(v, seul, { haut: Math.max(Math.min(seul.haut * 1.5, tout.haut), seul.haut * 1.12, tout.haut * .5, 150), large: seul.large * 1.1 }); } }

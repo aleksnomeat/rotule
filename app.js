@@ -27,6 +27,8 @@ function serre(v) {   // cadre serré sur ce qu'il y a à voir
 const SANS_MAIN = ["genou", "hanche"];   // là, un cadre intérieur cache la main, à droite
 function dessin(d) {   // en 3D quand le téléphone sait faire et que le modèle a ce muscle, sinon le dessin
   let { vue, mode, n, points, zoom, os, figure } = d;
+  if (mode === "exo") { const x = X.EXO[d.x], t3 = window.Trois?.html({ mode, x: d.x, seuls: d.seuls }, "Les muscles de l'exo, de face et de dos"); return t3 || corps(k => x.b.includes(k) ? 1 : !d.seuls && x.t.includes(k) ? .35 : 0); }
+  if (X.ART[os]) return window.Trois?.html({ mode, os }, `${esc(X.NOM_REGION[X.ART[os].region])} en 3D`) || "";   // sans la 3D, la question se pose avec des mots
   if (figure !== undefined) { const f = D.figures[figure]; return `<svg class="dessin" viewBox="${f.cadre.join(" ")}" role="img" aria-label="Un corps qui bouge dans un plan">${f.s}</svg>`; }
   const v = X.VUE[vue], t3 = window.Trois?.html({ vue, mode, n, os }, `${esc(X.NOM_REGION[v.r])} en 3D`); if (t3) return t3;
   const g = v.g.map(([k, s]) => k === "os" ? traits(s) : k === "tendon" ? (mode === "point" ? "" : `<g class="${mode === "montre" ? "voile" : ""}">${s}</g>`) : mode === "point" ? "" : `<g data-n="${k}" class="${mode === "montre" && k !== n ? "voile" : ""}">${s}</g>`).join("");
@@ -82,9 +84,9 @@ function annonce() {
   if (s.type === "libre") return s.faibles ? "On commence par tes points faibles" : "Tu as tout fait. On revoit tes points faibles";
   const r = X.NOM_REGION[s.etape.r];
   if (s.type === "quiz") return `${r}, palier ${s.etape.p} : le quiz, 15 questions`;
-  if (s.type === "saut") return `${r}${s.etape.p ? `, palier ${s.etape.p}` : ", les os"} : tu connais déjà ? On vérifie`;
+  if (s.type === "saut") return `${r}${s.etape.p ? `, palier ${s.etape.p}` : ", les os et les articulations"} : tu connais déjà ? On vérifie`;
   if (s.type === "rattrapage") return `${r} : ce que tu as raté`;
-  return `${r}${s.etape.r === "unite0" ? "" : s.etape.p ? `, palier ${s.etape.p}` : ", les os"} : leçon ${s.num} sur ${s.sur}`;
+  return `${r}${s.etape.r === "unite0" ? "" : s.etape.p ? `, palier ${s.etape.p}` : ", os et articulations"} : leçon ${s.num} sur ${s.sur}`;
 }
 function accueil() {
   nettoie(); const j = auj(), reste = X.resteJours(E, j), [su, tot] = X.musclesSus(E);
@@ -98,9 +100,10 @@ function accueil() {
 function ecranZones() {
   const j = auj(), l = X.zones(E, j), rien = !l.some(z => z.ouvert);
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Révision</span><span class="rond"></span></div>
-  <h1 class="question">Tu veux réviser quoi ?</h1><p class="doux petit">${rien ? "Fais ta première leçon avec « Continuer ». Ensuite tu pourras réviser ici." : "15 questions au plus, sur ce que tu as déjà appris."}</p>${corps(n => X.eclat(E, n, j))}
-  <div class="zones">${l.map(z => `<button class="option" data-z="${z.r}"${z.ouvert ? "" : " disabled"}>${esc(z.nom)}<small>${!z.ouvert ? "Pas encore appris" : z.dus ? `${z.dus} à revoir` : "À jour"}</small></button>`).join("")}</div></section>`);
+  <h1 class="question">Tu veux réviser quoi ?</h1><p class="doux petit">${rien ? "Les parties du corps s'ouvrent avec tes leçons. Les 2 derniers sont déjà ouverts." : "15 questions au plus, sur ce que tu as déjà appris."}</p>${corps(n => X.eclat(E, n, j))}
+  <div class="zones">${l.map(z => `<button class="option" data-z="${z.r}"${z.ouvert ? "" : " disabled"}>${esc(z.nom)}<small>${!z.ouvert ? "Pas encore appris" : z.dus ? `${z.dus} à revoir` : "À jour"}</small></button>`).join("")}${X.themes(E, j).map(t => `<button class="option theme" data-t="${t.th}">${esc(t.nom)}<small>${t.dus ? `${t.dus} à revoir` : `${t.sus} sur ${t.sur}`}</small></button>`).join("")}</div></section>`);
   surClic("#ret", accueil); app.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { X.lancerZone(E, b.dataset.z, auj()); garde(); suite(); });
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { X.lancerTheme(E, b.dataset.t, auj()); garde(); suite(); });
 }
 
 /* ---------- La série de jours ---------- */
@@ -156,10 +159,12 @@ const barre = o => `<div class="barre">${o.quitter ? `<button class="rond" id="q
 
 function ecranQuestion(q, o) {
   let fini = false, en3d = false; const touche = q.dessin?.mode === "touche";
-  const scene = q.dessin ? `<div class="scene">${dessin(q.dessin)}</div>${q.trace ? `<p class="trace"><b>De</b> ${esc(X.min1Lieu(q.trace[0]))} <b>à</b> ${esc(X.min1Lieu(q.trace[1]))}</p>` : ""}` : q.trajet ? `<div class="scene"><div class="bulle trajet"><div><b>Insertion (origine)</b>${esc(q.trajet[0])}</div><i>↓</i><div><b>Terminaison</b>${esc(q.trajet[1])}</div></div></div>`
+  const image = q.dessin ? dessin(q.dessin) : "";
+  const scene = q.dessin && !image ? `<div class="scene"><p class="bulle">${esc(X.ART[q.dessin.os].entre ? "Là où se rejoignent : " + X.min1(X.ART[q.dessin.os].entre) : X.ART[q.dessin.os].fait)}</p></div>` : q.dessin ? `<div class="scene">${image}</div>${q.trace ? `<p class="trace"><b>De</b> ${esc(X.min1Lieu(q.trace[0]))} <b>à</b> ${esc(X.min1Lieu(q.trace[1]))}</p>` : ""}` : q.trajet ? `<div class="scene"><div class="bulle trajet"><div><b>${q.mots ? q.mots[0] : "Insertion (origine)"}</b>${esc(q.trajet[0])}</div><i>↓</i><div><b>${q.mots ? q.mots[1] : "Terminaison"}</b>${esc(q.trajet[1])}</div></div></div>`
     : q.phrase ? `<div class="scene"><p class="bulle">${esc(q.phrase)}</p></div>` : q.carte ? `<div class="scene"><div class="bulle">${q.carte.s ? `<small>${esc(q.carte.s)}</small>` : ""}${esc(q.carte.x)}${q.carte.plan ? `<br>${pilule(q.carte.plan)}` : ""}</div></div>` : q.relie ? "" : `<div class="pousse"></div>`;
   const plansSeuls = q.choix.length && q.choix.every(c => c.plan && c.x === c.plan);
   const bas = q.relie ? `<div class="relie"><h2>Insertion (origine)</h2><h2>Terminaison</h2>${q.relie.g.map((g, i) => `<button class="rep" data-g="${g.v}"><span><small>${esc(g.s)}</small>${esc(g.x)}</span></button><button class="rep" data-d="${q.relie.d[i].v}"><span>${esc(q.relie.d[i].x)}</span></button>`).join("")}</div><button class="gros" id="valide" disabled>Valider</button>`
+    : q.multi ? `<p class="compte-multi">Il y en a ${q.bon.length}.</p><div class="reponses multi">${q.choix.map((c, i) => `<button class="rep" data-m="${i}" aria-pressed="false"><span>${esc(c.x)}</span></button>`).join("")}</div><button class="gros" id="valide" disabled>Valider</button>`
     : q.ecrire ? `<form class="saisie" id="f"><input id="nom" type="text" aria-label="Nom du muscle" placeholder="Son nom" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><button class="gros" style="width:auto;min-height:54px;font-size:17px">Valider</button></form>`
     : touche ? `<button class="gros" id="valide" disabled>Touche le dessin</button>`
     : `<div class="reponses ${q.t === "vf" ? "deux" : ""} ${o.cache ? "cachees" : ""}">${o.cache ? `<div class="cherche"><p>Cherche dans ta tête, sans les choix.</p><button class="gros" id="jai">J'ai ma réponse</button><button class="lien" id="passe">Je ne sais pas</button></div>` : ""}${q.choix.map((c, i) => `<button class="rep" data-i="${i}">${plansSeuls ? pilule(c.plan) : `<span>${esc(c.x)}</span>${c.plan ? pilule(c.plan) : ""}`}</button>`).join("")}</div>`;
@@ -175,6 +180,8 @@ function ecranQuestion(q, o) {
     app.querySelectorAll(".rep,#valide,#passe,.saisie button,.saisie input").forEach(b => b.disabled = true);
     if (en3d) { if (touche) Trois.corrige(q.bon, rep); }
     else if (touche || q.dessin?.mode === "montre") { const v = X.VUE[q.dessin.vue]; app.querySelectorAll(".dessin [data-n]").forEach(g => { g.classList.remove("choisi"); if (+g.dataset.n === q.bon) g.classList.add("bonne"); else if (touche && rep !== undefined && +g.dataset.n === rep) g.classList.add("ratee"); }); }
+    if (q.multi) { const c = $(".compte-multi"), v = c.previousElementSibling; if (v && !v.textContent.trim()) v.remove(); c.outerHTML = `<div class="scene">${dessin({ mode: "exo", x: q.sem.x, seuls: true })}</div>`; window.Trois?.monte(app); }   // la réponse se voit aussi sur le corps
+    if (q.multi) app.querySelectorAll(".multi [data-m]").forEach(b => { const v = q.choix[b.dataset.m].v, pris = (rep || []).includes(v), bon = q.bon.includes(v); b.classList.remove("choisi"); b.classList.add(bon ? "bonne" : pris ? "ratee" : "eteint"); if (bon && !pris && !ok) b.classList.add("oubliee"); });
     if (!q.relie && !touche) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.classList.add(c.v === q.bon ? "bonne" : c.v === rep ? "ratee" : "eteint"); });
     if (ok) son(SON_OK); o.rendu(ok); if (!o.muet) verdict(q, ok, rep, o);
   };
@@ -182,6 +189,7 @@ function ecranQuestion(q, o) {
   app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const c = q.choix[b.dataset.i]; fin(c.v === q.bon, c.v); });
   if (q.ecrire) { const c = $("#nom"); $("#f").onsubmit = e => { e.preventDefault(); if (!c.value.trim()) return c.focus(); c.blur(); fin(X.nomJuste(q.bon, c.value), c.value); }; }
   if (touche) { let pris = null; const svg = $(".dessin"), v = $("#valide"), tape = (x, y) => { if (fini) return; const n = en3d ? Trois.sous(x, y) : muscleSous(svg, x, y); if (n === null) return; pris = n; if (en3d) Trois.choisit(n); else svg.querySelectorAll("[data-n]").forEach(g => g.classList.toggle("choisi", +g.dataset.n === n)); v.disabled = false; v.textContent = "Valider"; }; if (en3d) svg.addEventListener("touche3d", e => tape(e.detail.x, e.detail.y)); else svg.onclick = e => tape(e.clientX, e.clientY); v.onclick = () => fin(pris === q.bon, pris); }
+  if (q.multi) { const v = $("#valide"), pris = () => [...app.querySelectorAll('.multi [data-m][aria-pressed="true"]')].map(b => q.choix[b.dataset.m].v); app.querySelectorAll(".multi [data-m]").forEach(b => b.onclick = () => { const p = b.getAttribute("aria-pressed") !== "true"; if (p && pris().length >= q.bon.length) return; b.setAttribute("aria-pressed", p); b.classList.toggle("choisi", p); v.disabled = pris().length < q.bon.length; }); v.onclick = () => { const l = pris(); fin(l.length === q.bon.length && l.every(n => q.bon.includes(n)), l); }; }
   if (q.relie) relier(q, fin, o.secret);
   if (o.revoir) fin(false, o.revoir.rep);
 }
@@ -201,7 +209,7 @@ function relier(q, fin, secret) {
 }
 function verdict(q, ok, rep, o) {
   const p = X.pourquoi(q, ok ? q.bon : rep ?? "?"), bon = ok ? "" : X.bonneReponse(q), d = document.createElement("div"); d.className = `verdict ${ok ? "ok" : "ko"}`;
-  const dite = o.revoir && !q.relie ? (rep === undefined || rep === null ? "Tu as passé" : `Ta réponse : ${q.ecrire ? rep : q.dessin?.mode === "touche" ? X.min1(X.M[rep].nom) : (q.choix.find(c => c.v === rep) || {}).x}`) : "";
+  const dite = o.revoir && !q.relie ? (rep === undefined || rep === null ? "Tu as passé" : `Ta réponse : ${q.multi ? rep.map(n => X.min1(X.M[n].nom)).join(", ") : q.ecrire ? rep : q.dessin?.mode === "touche" ? X.min1(X.M[rep].nom) : (q.choix.find(c => c.v === rep) || {}).x}`) : "";
   d.innerHTML = `<h2>${ok ? I.ok + "Juste" : o.revoir ? "La bonne réponse" : o.devine ? "Bien essayé" : "Pas ça"}</h2>${dite ? `<p class="autre">${esc(dite)}</p>` : ""}${!ok && bon && q.sem.g !== "vf" ? `<p><b>${esc(bon)}</b></p>` : ""}${!ok && q.relie ? `<p>${q.relie.g.map(g => `<b>${esc(g.s)}</b> : ${esc(X.texteAttache(g.v, "ins", q.version))} → ${esc(X.texteAttache(g.v, "ter", q.version))}`).join("<br>")}</p>` : `<p>${esc(p.t)}</p>`}${p.autre ? `<p class="autre">${esc(p.autre)}</p>` : ""}<button class="gros" id="ok">Continuer</button>`;
   app.append(d); surClic("#ok", o.suite); $("#ok").focus({ preventScroll: true });
 }
@@ -215,7 +223,10 @@ function ecranFiche(c, o) {
   if (c.t === "unite0") { const u = X.U0[c.id.slice(2)];
     h = `${u.figure !== undefined ? dessin({ figure: u.figure }) : ""}<h1>${esc(u.titre)} ${u.plan ? pilule(u.plan) : ""}</h1>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}${u.exemples ? `<p class="doux">Exemples : ${esc(X.min1(u.exemples))}.</p>` : ""}<div class="mots">${u.mots.map(m => `<div><b>${esc(m[0])}</b>${esc(X.maj(m[1]))}</div>`).join("")}</div>${u.figure === undefined ? '<div class="pousse"></div>' : ""}`; }
   else if (c.t === "os") { const s = X.OS[c.id.slice(2)]; h = `${dessin({ vue: s.vue, mode: "point", points: s.points, os: s.id })}<h1>${esc(s.nom)}${s.os ? `<small>Sur : ${esc(X.min1(X.OS[s.os].nom))}</small>` : ""}</h1><p>${esc(s.fait)}</p>`; }
-  else if (c.t === "exo") { const x = X.EXO[c.x]; h = `<div class="pousse"></div><h1>${esc(x.nom)} ${pilule(x.plan)}</h1><div class="mots"><div><b>Ceux qui bougent la charge</b>${esc(X.maj(x.tb))}</div><div><b>Ceux qui tiennent</b>${esc(X.maj(x.tt))}</div></div><div class="pousse"></div>`; }
+  else if (c.t === "exo") { const x = X.EXO[c.x]; h = `${dessin({ mode: "exo", x: x.id })}<h1>${esc(x.nom)} ${pilule(x.plan)}</h1><div class="lignes exo"><div><b class="bouge">Bougent la charge</b><span>${esc(X.maj(x.tb))}</span></div><div><b class="tient">Tiennent</b><span>${esc(X.maj(x.tt))}</span></div></div>${x.et ? `<p class="petit doux">Mesuré en étude : ${esc(x.et.dit)} (${esc(x.et.ref)}, ${x.et.annee})</p>` : ""}`; }
+  else if (c.t === "art" || c.t === "lig") { const a = X.ART[c.a], im = dessin({ mode: "point", os: a.id }), l = [];
+    if (a.entre) l.push(["Entre", a.entre]); if (a.forme) l.push(["Type", `${X.FORMES[a.forme]} : ${X.FORME_DIT[a.forme]}`]); if (a.de && a.a) l.push(["Il va de", a.de], ["à", a.a]);
+    h = `${im || '<div class="pousse"></div>'}<h1>${esc(a.nom)}${c.t === "lig" ? `<small>${esc(X.maj(a.genre))}${im ? ", tracé simplifié en violet" : ""}</small>` : ""}</h1><p>${esc(a.fait)}</p>${l.length ? `<div class="lignes">${l.map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join("")}</div>` : ""}${im ? "" : '<div class="pousse"></div>'}`; }
   else { const m = X.M[c.n], v = D.vues.find(v => v.m.includes(c.n)), actes = `<div><b>${m.pl ? "Ils font" : "Il fait"}</b><div class="gestes">${m.act.map(a => `<div class="geste"><span>${esc(a.t)}</span>${pilule(a.plan)}</div>`).join("")}</div></div>`;
     h = `${dessin({ vue: v.id, mode: "montre", n: c.n })}<h1>${esc(m.nom)}<small>${esc(m.sous || m.g)}</small></h1><div class="lignes"><div><b>${m.pl ? "Ils vont" : "Il va"} de</b><span>${attache(c.n, "ins")}</span></div><div><b>à</b><span>${attache(c.n, "ter")}</span></div>${actes}<div><b>Tu le sens</b><span>${esc(m.exo)}</span></div></div>${pieges(c.n).slice(0, 1).map(p => `<p class="piege"><b>Piège.</b> ${esc(p)}</p>`).join("")}${m.e ? "" : `<button class="lien" id="prog" aria-pressed="${E.programme.includes(c.n)}"></button>`}`; }
   montre(`<section class="ecran">${barre(o)}<div class="fiche defile">${h}</div><button class="gros" id="ok" style="margin-top:10px">J'ai compris</button></section>`);
@@ -264,14 +275,14 @@ function bilan() {
   const vus = [...new Set(s.items.map(i => i.t === "fiche" ? X.CARTES[i.c]?.n : null).filter(Boolean))], rate = b.reussi === false;
   if (!rate) son(SON_FIN);
   const region = s.zone || (etape || "").split(".")[0], fini = b.reussi && X.regionFinie(E, region);
-  const titre = s.type === "quiz" ? (rate ? "Pas encore" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Quiz réussi") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "libre" ? "Bien joué" : "Leçon finie";
-  const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os" : `, palier ${etape.split(".")[1]}`}`;
-  const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait 12 sur 15. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
+  const titre = s.type === "quiz" ? (rate ? "Pas encore" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Quiz réussi") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "theme" ? "Bien joué" : s.type === "libre" ? "Bien joué" : "Leçon finie";
+  const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os et les articulations" : `, palier ${etape.split(".")[1]}`}`;
+  const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait 12 sur 15. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? `Tu en as vu ${X.themes(E, j).find(t => t.th === s.theme).sus} sur ${X.themes(E, j).find(t => t.th === s.theme).sur}.` : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j);
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}
   ${corps(n => X.eclat(E, n, j), zoom)}
-  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${!["revisions", "libre", "examen", "zone"].includes(s.type) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
+  <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${!["revisions", "libre", "examen", "zone", "theme"].includes(s.type) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">J'arrête là pour l'instant</button></section>`);
   const puis = f => premiere ? () => { son(SON_FIN); ecranSerie(f); } : f;   // 1re séance du jour : on montre la série
   surClic("#go", puis(lance)); surClic("#stop", puis(accueil));
@@ -279,7 +290,7 @@ function bilan() {
 
 /* ---------- Le chemin ---------- */
 function chemin() {
-  const p = X.suivant(E, auj()), ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), noms = ["Les os", "Muscles ★ : nom, place, action", "Insertion et terminaison", "Les autres muscles et les exos"];
+  const p = X.suivant(E, auj()), ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), noms = ["Les os et les articulations", "Muscles ★ : nom, place, action", "Insertion et terminaison", "Le reste, les exos et les ligaments"];
   const ligne = x => { const f = !X.aFaire(E, x).length && (!x.quiz || (E.quiz[x.id] || {}).ok), c = ici && ici.id === x.id; return `<div class="etape ${f ? "fini" : c ? "ici" : ""}"><i>${f ? I.ok : ""}</i><div><b>${x.r === "unite0" ? "Les plans et les mots" : `${X.NOM_REGION[x.r]} · ${noms[x.p]}`}</b>${c ? "<small>Tu es ici</small>" : ""}</div>${c && X.sautable(E, x) && !E.seance ? `<button class="sauter" id="sauter">Je connais déjà</button>` : ""}</div>`; };
   const ferme = [...X.REGIONS.filter(r => !X.OUVERTES.includes(r[0])).map(r => r[1]), "Système nerveux"];
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div><div class="pousse defile">${l.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
