@@ -1,24 +1,35 @@
 /* Rotule, le corps en 3D. Un seul dessin WebGL, réutilisé d'un écran à l'autre. Sans WebGL, ou tant que corps3d.js n'est pas arrivé, on garde les dessins. */
 (() => {
 "use strict";
-const COULEURS = ["#b9563d", "#3f7396", "#5e8a5a", "#c08a2b", "#654e73", "#b85c86", "#2f8583"];   // une par muscle de la vue, 7 au plus
-const C_OS = [.93, .885, .78], C_RUBAN = [.42, .2, .6], C_VIOLET = [.29, .145, .41], VERT = [.16, .5, .3], ROUGE = [.72, .2, .17];
+/* Tous les muscles sont rouges, comme en vrai. Dans une vue à plusieurs, 7 nuances, avec un trait sombre entre deux voisins. */
+const COULEURS = ["#b8362c", "#e79a74", "#8c2f4e", "#dd6a35", "#d9778f", "#8a63b0", "#e3b06a"], MUSCLE = [.76, .22, .17], VOISIN = [.66, .40, .37];
+const C_OS = [.88, .80, .64], C_TENDON = [.93, .90, .83], C_RUBAN = [.66, .42, .95], C_VIOLET = [.56, .22, .86], C_OSVU = [.68, .47, .93], VERT = [.24, .68, .40], ROUGE = [.86, .22, .20];
 const G = () => window.CORPS3D, a3d = n => !!G()?.pieces[n];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const c = document.createElement("canvas"); c.className = "toile";
-let gl, prog, u = {}, tampons, boule, vue = null, demande = 0;
+let gl, prog, prog2, u = {}, u2 = {}, tampons, boule, ecran, cache, vue = null, demande = 0;
 
 const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat3 rot; uniform vec3 oc, ech; varying vec3 vn, vp; varying float vh;
 void main(){ vec3 q = oc + p * ech; vn = rot * (n * sign(ech)); vp = q; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
-const FS = `precision mediump float; varying vec3 vn, vp; varying float vh; uniform vec4 teinte; uniform vec3 axe, pied; uniform float fibre, plat, sens;
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vn, vp; varying float vh; uniform vec4 teinte, bouts; uniform vec3 axe, pied, tendon; uniform float fibre, plat, sens;
 void main(){ if (plat > .5) { gl_FragColor = teinte; return; }
  vec3 n = normalize(vn); if (gl_FrontFacing != (sens > 0.)) n = -n;
  float cle = max(dot(n, normalize(vec3(-.45, -.75, .5))), 0.), douce = max(dot(n, normalize(vec3(.8, -.35, .1))), 0.), ciel = .5 + .5 * n.z, bord = pow(1. - max(-n.y, 0.), 3.);
  vec3 k = teinte.rgb;
- if (fibre > .5) { vec3 d = vp - pied; d -= axe * dot(d, axe); float a = atan(d.y, d.x + .001); float s = sin(a * 34. + sin(vh * .035) * .8) * .5 + sin(a * 71. + vh * .02) * .3; k *= 1. + .09 * s; }
+ if (fibre > .5) { vec3 d = vp - pied; float h = dot(d, axe); d -= axe * h; float a = atan(d.y, d.x + .001); float s = sin(a * 34. + sin(vh * .035) * .8) * .5 + sin(a * 71. + vh * .02) * .3;
+  k = mix(k * (1. + .1 * s), tendon * (1. + .05 * s), max(1. - smoothstep(bouts.x, bouts.y, h + s * 3.), smoothstep(bouts.z, bouts.w, h + s * 3.))); }
  vec3 l = k * (.34 + .16 * ciel + .62 * cle + .2 * douce); l += vec3(.10) * pow(cle, 14.); l = mix(l, l * .62, bord * .55);
  gl_FragColor = vec4(l * teinte.a, teinte.a); }`;
 
+/* Le trait autour des muscles : chaque muscle est peint avec son numéro dans une image cachée, puis on noircit là où le numéro change. */
+const VS2 = `attribute vec3 p; varying vec2 q; void main(){ q = p.xy * .5 + .5; gl_Position = vec4(p.xy, 0., 1.); }`;
+const FS2 = `precision mediump float; varying vec2 q; uniform sampler2D im; uniform vec2 pas;
+void main(){ float c = texture2D(im, q).r, n = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; n += step(.004, abs(texture2D(im, q + pas * vec2(cos(a), sin(a))).r - c)); } float k = smoothstep(.1, .62, n / 8.) * .85; gl_FragColor = vec4(vec3(.09, .04, .07) * k, k); }`;
 function ombreur(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; }
 const tampon = (t, d) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
 function normales(p, ix) {
@@ -35,35 +46,48 @@ function lis(id) {
   // l'axe des fibres : d'un bout à l'autre de la pièce, dans son sens le plus long
   const k = b.map(x => x[1] - x[0]).reduce((m, x, i, l) => x > l[m] ? i : m, 0), h = b[k][1] - b[k][0], bout = f => { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < p.length; i += 3) if (f((p[i + k] - b[k][0]) / h)) { m[0] += p[i]; m[1] += p[i + 1]; m[2] += p[i + 2]; n++; } return m.map(x => x / n); };
   const lo = bout(t => t < .3), hi = bout(t => t > .7), d = hi.map((x, i) => x - lo[i]), l = Math.hypot(...d);
-  return lues[id] = { p, ix, b, axe: d.map(x => x / l), pied: lo };
+  const axe = d.map(x => x / l); return lues[id] = { p, ix, b, axe, pied: lo, bouts: !LONGS.includes(+id) ? LOIN : tendons(p, ix, axe, lo) };
 }
-const piece = id => tampons[id] ||= (x => ({ axe: x.axe, pied: x.pied, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }))(lis(id));
+/* Les muscles qui finissent par un long tendon vers le bas : là où le modèle devient fin, il est peint clair. Mesuré tranche par tranche. C'est un repère pour l'œil, jamais une question. */
+const LONGS = [36, 38, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 76, 77, 81, 82, 83, 87, 91, 95];
+const LOIN = [-1e5, -9e4, 9e4, 1e5];
+function tendons(p, ix, a, o) {
+  const N = 40, np = p.length / 3, h = new Float32Array(np); let h0 = 1e9, h1 = -1e9; for (let i = 0; i < np; i++) { const v = (p[i * 3] - o[0]) * a[0] + (p[i * 3 + 1] - o[1]) * a[1] + (p[i * 3 + 2] - o[2]) * a[2]; h[i] = v; if (v < h0) h0 = v; if (v > h1) h1 = v; }
+  const e = (h1 - h0) / N, s = new Float32Array(N), pt = (i, j, z) => { const k = (z - h[i]) / (h[j] - h[i]); return [0, 1, 2].map(m => p[i * 3 + m] + k * (p[j * 3 + m] - p[i * 3 + m]) - o[m]); };
+  for (let i = 0; i < ix.length; i += 3) { const T = [ix[i], ix[i + 1], ix[i + 2]], v = T.map(k => h[k]), k0 = Math.max(0, Math.ceil((Math.min(...v) - h0) / e - .5)), k1 = Math.min(N - 1, Math.floor((Math.max(...v) - h0) / e - .5));
+    for (let k = k0; k <= k1; k++) { const z = h0 + (k + .5) * e, q = []; let sens = 0; for (let j = 0; j < 3; j++) { const A = T[j], B = T[(j + 1) % 3]; if (h[A] < z !== h[B] < z) { if (h[A] < z) sens = q.length ? 1 : -1; q.push(pt(A, B, z)); } } if (q.length === 2) { const [x, y] = q; s[k] += sens * .5 * (a[0] * (x[1] * y[2] - x[2] * y[1]) + a[1] * (x[2] * y[0] - x[0] * y[2]) + a[2] * (x[0] * y[1] - x[1] * y[0])); } } }
+  const f = [...s].map(Math.abs), gros = [...f].sort((x, y) => y - x)[3];
+  const long = l => { let k = 0; while (k < N * .45 && l[k] < gros * .2) k++; return k; }, bas = long(f), r = LOIN.slice();
+  if (bas >= 3) { r[0] = h0 + (bas - 1.5) * e; r[1] = h0 + (bas + 1.5) * e; } return r;
+}
+const piece = id => tampons[id] ||= (x => ({ axe: x.axe, pied: x.pied, bouts: x.bouts, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }))(lis(id));
 function pret() {
   if (gl) return true;
   try {
     gl = c.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return false;
     prog = gl.createProgram(); gl.attachShader(prog, ombreur(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, ombreur(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "n"); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error("lien");
-    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens"]) u[k] = gl.getUniformLocation(prog, k);
+    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens", "bouts", "tendon"]) u[k] = gl.getUniformLocation(prog, k); gl.uniform3fv(u.tendon, C_TENDON);
+    prog2 = gl.createProgram(); gl.attachShader(prog2, ombreur(gl.VERTEX_SHADER, VS2)); gl.attachShader(prog2, ombreur(gl.FRAGMENT_SHADER, FS2)); gl.bindAttribLocation(prog2, 0, "p"); gl.linkProgram(prog2); if (!gl.getProgramParameter(prog2, gl.LINK_STATUS)) throw Error("lien 2"); for (const k of ["im", "pas"]) u2[k] = gl.getUniformLocation(prog2, k); cache = null;
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); tampons = {};
     const s = [], ix = [], N = 14; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = Math.PI * i / N, b = 2 * Math.PI * j / N; s.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (i < N && j < N) { const k = i * (N + 1) + j; ix.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } }
-    const f = new Float32Array(s); boule = { v: tampon(gl.ARRAY_BUFFER, f), n: tampon(gl.ARRAY_BUFFER, f), i: tampon(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), nb: ix.length, axe: [0, 0, 1], pied: [0, 0, 0] };
+    const f = new Float32Array(s); boule = { v: tampon(gl.ARRAY_BUFFER, f), n: tampon(gl.ARRAY_BUFFER, f), i: tampon(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), nb: ix.length, axe: [0, 0, 1], pied: [0, 0, 0] }; ecran = tampon(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]));
     return true;
   } catch (_) { gl = null; return false; }
 }
 c.addEventListener("webglcontextlost", e => { e.preventDefault(); gl = null; }); c.addEventListener("webglcontextrestored", () => { if (pret() && vue) redessine(); });
 
 /* Caméra : vue à plat (comme une planche). Le doigt la fait tourner autour de l'axe vertical de l'écran. pente : -90 = vu de dessous. */
-function rotation() {
+function rotation(vue) {
   const c1 = Math.cos(vue.tour0), s1 = Math.sin(vue.tour0), c2 = Math.cos(vue.pente), s2 = Math.sin(vue.pente), c3 = Math.cos(vue.tour - vue.tour0), s3 = Math.sin(vue.tour - vue.tour0);
   const X = [c1, -s1, 0], Y = [s1 * c2, c1 * c2, -s2], Z = [s1 * s2, c1 * s2, c2];   // l'écran : droite, profondeur, haut
   return [X.map((x, i) => c3 * x - s3 * Y[i]), X.map((x, i) => s3 * x + c3 * Y[i]), Z];
 }
-function matrice([X, Y, Z], w) {
-  const h = c.height, H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
+function matrice([X, Y, Z], w, h, vue) {
+  const H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
   return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X), -sy * d(Z), -p * d(Y), 1]);
 }
 function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = [1, 1, 1]) {
-  gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform1f(u.sens, ech[0]); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); gl.uniform3fv(u.oc, oc); gl.uniform3fv(u.ech, ech);
+  gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform1f(u.sens, ech[0]); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); if (fibre) gl.uniform4fv(u.bouts, o.bouts); gl.uniform3fv(u.oc, oc); gl.uniform3fv(u.ech, ech);
   gl.bindBuffer(gl.ARRAY_BUFFER, o.v); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.n); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.i); gl.drawElements(gl.TRIANGLES, o.nb, gl.UNSIGNED_SHORT, 0);
 }
 /* Un os. « ~ » devant : on dessine aussi celui de gauche, en miroir. */
@@ -73,18 +97,54 @@ function redessine() { if (!demande) demande = requestAnimationFrame(() => { dem
 function peins() {
   if (!gl || !vue || !c.isConnected) return;
   const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true);
-  if (!vue.double) { gl.viewport(0, 0, w, h); return scene(w); }
-  const m = w >> 1, tour = vue.tour; gl.viewport(0, 0, m, h); scene(m); gl.viewport(m, 0, m, h); vue.tour = tour + Math.PI; scene(m); vue.tour = tour; gl.viewport(0, 0, w, h);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); miniature(d);
+  const passe = f => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!vue.double) { gl.viewport(0, 0, w, h); return f(w); } const m = w >> 1, tour = vue.tour; gl.viewport(0, 0, m, h); f(m); gl.viewport(m, 0, m, h); vue.tour = tour + Math.PI; f(m); vue.tour = tour; gl.viewport(0, 0, w, h); };
+  passe(scene); if (vue.pleins.length) contours(passe, w, h, d); etiquettes(r);
+}
+function camera(large, haut = c.height, v = vue) { const rot = rotation(v); gl.uniformMatrix4fv(u.m, false, matrice(rot, large, haut, v)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i]))); }
+function contours(passe, w, h, d) {
+  if (!cache || cache.w !== w || cache.h !== h) {
+    if (cache) { gl.deleteFramebuffer(cache.f); gl.deleteTexture(cache.t); gl.deleteRenderbuffer(cache.z); }
+    const f = gl.createFramebuffer(), t = gl.createTexture(), z = gl.createRenderbuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z); cache = { f, t, z, w, h, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE };
+  }
+  if (!cache.ok) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); passe(l => { camera(l); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.os) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => trace(piece(n), [(i + 1) / 40, 0, 0, 1], false, true)); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(prog2); gl.bindTexture(gl.TEXTURE_2D, cache.t); gl.uniform1i(u2.im, 0); gl.uniform2f(u2.pas, 1.1 * d / w, 1.1 * d / h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, ecran); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+}
+/* Le petit corps dans un coin : il montre où on est. Peint à part, puis recopié dans sa case. */
+function miniature(d) {
+  const m = vue.carte; if (!m || !m.pret || Math.abs(m.tour - vue.tour) < .05) return; m.tour = vue.tour;
+  const w = Math.round(m.l1 * d), h = Math.round(m.h1 * d); if (w > c.width || h > c.height) return; m.k.width = w; m.k.height = h;
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.viewport(0, 0, w, h); camera(w, h, { tour: vue.tour, tour0: vue.tour, pente: 0, centre: [G().midi, -75, G().min[2] + 860], haut: 1800, large: 700 });
+  for (const k of CORPS) os(k, [.62, .58, .54, 1]); gl.clear(gl.DEPTH_BUFFER_BIT); for (const n of m.l) trace(piece(n), [...MUSCLE.map(x => Math.min(1, x * 1.35)), 1], false); for (const k of m.os) os(k, [...C_OSVU, 1]);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clear(gl.DEPTH_BUFFER_BIT); trace(boule, [.98 * .3, .72 * .3, .35 * .3, .3], false, true, m.centre, Array(3).fill(m.r)); gl.disable(gl.BLEND);
+  m.k.getContext("2d").drawImage(c, 0, c.height - h, w, h, 0, 0, w, h);
+}
+function prepare(v, boite) {   // les os qui manquent se chargent petit à petit, sans bloquer l'écran
+  const r = boite.getBoundingClientRect(); if (v.double || r.height < 165) return; const h1 = r.height < 240 ? 97 : 128, l1 = h1 === 97 ? 44 : 58; const k = document.createElement("canvas"); k.className = "carte"; k.setAttribute("aria-hidden", "true");
+  // le coin où il y a le moins de muscle
+  const pts = v.pleins.flatMap(n => { const p = lis(n).p, o = []; for (let i = 0; i < p.length; i += 24) o.push(ou([p[i], p[i + 1], p[i + 2]], r)); return o; }).concat(v.points.map(p => ou(p, r))), coin = (g, b) => pts.filter(([x, y]) => (g ? x < l1 + 16 : x > r.width - l1 - 16) && (b ? y > r.height - h1 - 16 : y < h1 + 16)).length;
+  const [g, b] = [[0, 0], [1, 0], [0, 1], [1, 1]].map(q => [q, coin(...q)]).reduce((a, x) => x[1] < a[1] ? x : a)[0]; k.style.cssText = `${g ? "left" : "right"}:8px;${b ? "bottom" : "top"}:8px;width:${l1}px;height:${h1}px`; boite.append(k);
+  v.carte = { k, l1, h1, tour: 99, l: v.un ? v.pleins : [], os: v.os, centre: v.centre, r: Math.max(60, Math.min(v.un ? v.haut * .42 : v.haut * .5, 330)), pret: false };
+  const l = CORPS.map(k => k.replace("~", "")).filter(k => !tampons[k]), pas = () => { if (vue !== v || !gl) return; const t = performance.now(); while (l.length && performance.now() - t < 8) piece(l.pop()); if (l.length) return void requestAnimationFrame(pas); v.carte.pret = true; peins(); }; requestAnimationFrame(pas);
+}
+/* Où tombe un point du corps à l'écran, en pixels de la case. */
+function ou(p, r) { const m = matrice(rotation(vue), r.width, r.height, vue), f = i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]; return [(f(0) + 1) / 2 * r.width, (1 - f(1)) / 2 * r.height]; }
+function etiquettes(r) {
+  let avant = null; for (const e of vue.noms || []) { let [x, y] = ou(e.p, r); const l = e.el.offsetWidth / 2 + 6; x = Math.max(l, Math.min(r.width - l, x)); y = Math.max(18, Math.min(r.height - 18, y)); if (avant && Math.abs(avant[1] - y) < 32 && Math.abs(avant[0] - x) < avant[2] + l) y = avant[1] + (y >= avant[1] && avant[1] < r.height - 50 ? 32 : -32); e.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; avant = [x, y, l]; }
+}
+function nomme(l) {
+  for (const e of vue.noms || []) e.el.remove(); vue.noms = l.map(([n, cl]) => { const p = lis(n).p, m = [0, 0, 0]; for (let i = 0; i < p.length; i++) m[i % 3] += p[i] * 3 / p.length; const el = document.createElement("span"); el.className = "nom3d " + cl; el.textContent = window.Moteur.M[n].nom; c.parentNode.append(el); return { el, p: m }; });
 }
 function scene(large) {
-  const rot = rotation(); gl.uniformMatrix4fv(u.m, false, matrice(rot, large)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i])));
-  for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...C_OS, 1]); for (const k of vue.os) os(k, [.55, .36, .72, 1]);
+  camera(large);
+  for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...C_OS, 1]); for (const k of vue.os) os(k, [...C_OSVU, 1]);
   for (const n of vue.pleins) trace(piece(n), [...(vue.marques[n] || vue.teintes[n]), 1], true);
   for (const o of vue.rubans) trace(o, [...C_RUBAN, 1]);
   if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
   // en transparence : les os qui cacheraient le muscle, et les muscles voisins
-  if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.teintes[n], .17)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
+  if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.un ? VOISIN : vue.teintes[n], .26)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
   if (vue.dessus) { gl.clear(gl.DEPTH_BUFFER_BIT); for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 46)); }   // le point d'une articulation est entre les os : on le montre à travers
 }
 /* Quel muscle est à cet endroit de l'écran ? Le plus proche dans un rond de 44 px. Chaque muscle a son code en rouge, vert, bleu : 7 au plus. */
@@ -202,11 +262,13 @@ function tube(l, r) {
 }
 const anneau = ([c, r]) => Array.from({ length: 25 }, (_, i) => { const a = 2 * Math.PI * i / 24; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2]]; });
 const rubans = (id, p) => tampons["=" + id] ||= (p.anneau ? [anneau(p.anneau)] : p.bandes || []).map(l => tube(l, p.r || 3));
+const CORPS = [...TETE, ...COLONNE, ...THORAX, ...BASSIN, ...EPAULES, ...["radius", "ulna", ...MAIN, ...JAMBE.slice(1), ...PIED].map(k => "~" + k)];
 const VUE_SEULE = { 16: 155, 35: 12, 96: 125, 3: -10, 15: -45, 70: 10 };   // l'angle d'un muscle montré seul, quand celui de sa vue le cache
 const deLaVue = id => window.Moteur.VUE[id].m, teintesDe = id => Object.fromEntries(deLaVue(id).map((n, i) => [n, rgb(COULEURS[i])]));
 /* Une vue peut avoir un muscle absent du modèle : lui reste en dessin, les autres se touchent en 3D. */
 const peut = d => { if (!G()) return false; if (d.mode === "point") return !!regard(d.os); if (d.mode === "exo") return moteurs(d).every(a3d); if (!VUES[d.vue] || !a3d(d.n)) return false; return d.mode !== "touche" || deLaVue(d.vue).filter(a3d).length >= 2; };
-const moteurs = d => { const x = window.Moteur.EXO[d.x]; return d.seuls ? x.b : [...x.b, ...x.t]; }, C_BOUGE = rgb("#b9563d"), C_TIENT = rgb("#8fb3cc");
+const lot = d => d.l ? { b: d.l, t: [] } : window.Moteur.EXO[d.x];   // un exo, ou une simple liste de muscles
+const moteurs = d => { const x = lot(d); return d.seuls ? x.b : [...x.b, ...(x.a || []), ...x.t]; }, C_BOUGE = rgb("#cf3f30"), C_TIENT = rgb("#7fb0d2");
 const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="img" aria-label="${aria}" data-trois='${JSON.stringify(d)}'>${d.mode === "exo" ? '<span class="cote">Face</span><span class="cote dos">Dos</span>' : ""}<span class="aide">Tourne avec le doigt</span></div>` : null;
 
 let aTourne = false;
@@ -215,14 +277,14 @@ function monte(racine) {
   const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne) boite.querySelector(".aide").remove();
   const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
   if (d.mode === "exo") {   // les muscles d'un exo, de face et de dos en même temps
-    const x = window.Moteur.EXO[d.x], l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) ? C_BOUGE : C_TIENT])); const k = cadre(l, 1.15, 420); Object.assign(v, k, { large: k.large * .9 }); v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; }
-  else if (d.mode === "point") { const p = regard(d.os); v.osVoiles = p.voiles || []; v.dessus = p.dessus; v.rubans = p.bandes || p.anneau ? rubans(d.os, p) : []; if (p.pleins) { v.voiles = p.pleins; v.teintes = Object.fromEntries(p.pleins.map(n => [n, rgb("#b9563d")])); } const milieu = l => [0, 1, 2].map(i => (Math.min(...l.map(q => q[i])) + Math.max(...l.map(q => q[i]))) / 2);
+    const x = lot(d), l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) || (x.a || []).includes(n) ? C_BOUGE : C_TIENT])); const k = cadre(l, 1.15, 420); Object.assign(v, k, { large: k.large * .9 }); v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; }
+  else if (d.mode === "point") { const p = regard(d.os); v.osVoiles = p.voiles || []; v.dessus = p.dessus; v.rubans = p.bandes || p.anneau ? rubans(d.os, p) : []; if (p.pleins) { v.voiles = p.pleins; v.teintes = Object.fromEntries(p.pleins.map(n => [n, VOISIN])); } const milieu = l => [0, 1, 2].map(i => (Math.min(...l.map(q => q[i])) + Math.max(...l.map(q => q[i]))) / 2);
     if (v.rubans.length) p.centre = p.centre || (p.anneau ? p.anneau[0] : milieu(p.bandes.flat())); v.tour = p.tour; v.pente = p.pente || 0; v.os = p.os || []; v.squelette = p.squelette; v.points = p.points || []; Object.assign(v, p.haut && (v.points.length || v.rubans.length || p.centre) ? { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut, large: 0 } : cadre((p.cadre || v.os).map(k => k.replace("~", "")), p.air || 1.12, p.haut)); if (p.centre) v.centre = p.centre; }
   else { const V = VUES[d.vue], l = deLaVue(d.vue).filter(a3d), ici = VUE_SEULE[d.n]; v.tour = V.t; v.pente = V.pente || 0; v.squelette = V.os; v.osVoiles = V.v || []; v.teintes = teintesDe(d.vue);
     if (d.mode === "touche") { v.pleins = l; if (V.tt !== undefined) v.tour = V.tt; Object.assign(v, cadre(l, 1.08, 0, !!V.pente)); }
-    else { v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n], 1, 0, !!V.pente); Object.assign(v, seul, { haut: Math.max(Math.min(seul.haut * 1.5, tout.haut), seul.haut * 1.12, tout.haut * .5, 150), large: seul.large * 1.1 }); } }
+    else { v.un = true; v.teintes = { ...v.teintes, [d.n]: MUSCLE }; v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n], 1, 0, !!V.pente); Object.assign(v, seul, { haut: Math.max(Math.min(seul.haut * 1.7, tout.haut * 1.1), seul.haut * 1.3, tout.haut * .5, 200), large: seul.large * 1.1 }); } }
   v.tour *= Math.PI / 180; v.pente *= Math.PI / 180; v.tour0 = v.tour;
-  vue = v; const base = v.tour; peins(); requestAnimationFrame(peins);
+  vue = v; const base = v.tour; peins(); requestAnimationFrame(peins); if (window.Moteur && !d.nu) prepare(v, boite);
   // un petit balancement au début : on comprend que ça tourne
   const t0 = performance.now(), calme = matchMedia("(prefers-reduced-motion: reduce)").matches; let pris = false;
   const danse = t => { if (pris || vue !== v || calme) return; const k = (t - t0) / 1600; if (k >= 1) { v.tour = base; peins(); return; } v.tour = base + Math.sin(k * Math.PI * 2) * .3 * (1 - k); peins(); requestAnimationFrame(danse); }; if (!aTourne) requestAnimationFrame(danse);
@@ -231,10 +293,10 @@ function monte(racine) {
   c.onpointerup = c.onpointercancel = e => { const tap = e.type === "pointerup" && dx <= 8 && x0 !== undefined; x0 = undefined; if (tap) boite.dispatchEvent(new CustomEvent("touche3d", { detail: { x: e.clientX, y: e.clientY } })); else if (!calme) { vit = Math.max(-.06, Math.min(.06, vit)); const glisse = () => { if (x0 !== undefined || vue !== v || Math.abs(vit) < .002) return; vit *= .93; v.tour += vit; peins(); requestAnimationFrame(glisse); }; glisse(); } };
 }
 addEventListener("resize", redessine);
-/* Les couleurs des muscles ressemblent au vert et au rouge des réponses : on grise donc tout ce qui n'est pas la réponse. */
-const GRIS = [.80, .77, .72];
+/* Après la réponse : vert, rouge, et tout le reste s'éteint. Les noms se posent sur les muscles. */
+const GRIS = [.47, .40, .40];
 const colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map(n => [n, f(n)])); redessine(); } };
 const choisit = n => colore(k => k === n ? undefined : vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65));
-const corrige = (bon, rate) => colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS);
-window.Trois = { a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
+const corrige = (bon, rate) => { if (vue) nomme([[bon, "juste"], ...(rate !== null && rate !== undefined && rate !== bon ? [[rate, "faux"]] : [])]); colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); };
+window.Trois = { tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
 })();
