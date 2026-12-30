@@ -1,18 +1,18 @@
-/* Rotule, le genou en 3D. Un seul dessin WebGL, réutilisé d'un écran à l'autre. Sans WebGL, on garde les dessins. */
+/* Rotule, le corps en 3D. Un seul dessin WebGL, réutilisé d'un écran à l'autre. Sans WebGL, ou tant que corps3d.js n'est pas arrivé, on garde les dessins. */
 (() => {
 "use strict";
-const G = window.GENOU3D; if (!G) return;
-const TEINTES = { 77: "#b9563d", 78: "#3f7396", 79: "#5e8a5a", 80: "#c08a2b", 81: "#b9563d", 82: "#3f7396", 83: "#654e73", 84: "#b85c86" };
-const OS = ["os-coxal", "femur", "rotule", "tibia", "fibula"], C_OS = [.93, .885, .78], C_VIOLET = [.29, .145, .41], VERT = [.16, .5, .3], ROUGE = [.72, .2, .17];
+const COULEURS = ["#b9563d", "#3f7396", "#5e8a5a", "#c08a2b", "#654e73", "#b85c86", "#2f8583"];   // une par muscle de la vue, 7 au plus
+const C_OS = [.93, .885, .78], C_VIOLET = [.29, .145, .41], VERT = [.16, .5, .3], ROUGE = [.72, .2, .17];
+const G = () => window.CORPS3D, a3d = n => !!G()?.pieces[n];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const c = document.createElement("canvas"); c.className = "toile";
-let gl, prog, u = {}, pieces, boule, vue = null, demande = 0;
+let gl, prog, u = {}, tampons, boule, vue = null, demande = 0;
 
-const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform vec3 oc, od; uniform float ech, tour; varying vec3 vn, vp; varying float vh;
-void main(){ vec3 q = oc + p * ech; float co = cos(tour), si = sin(tour); vn = vec3(co*n.x - si*n.y, si*n.x + co*n.y, n.z); vp = q; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
-const FS = `precision mediump float; varying vec3 vn, vp; varying float vh; uniform vec4 teinte; uniform vec3 axe, pied; uniform float fibre, plat;
+const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat3 rot; uniform vec3 oc, ech; varying vec3 vn, vp; varying float vh;
+void main(){ vec3 q = oc + p * ech; vn = rot * (n * sign(ech)); vp = q; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
+const FS = `precision mediump float; varying vec3 vn, vp; varying float vh; uniform vec4 teinte; uniform vec3 axe, pied; uniform float fibre, plat, sens;
 void main(){ if (plat > .5) { gl_FragColor = teinte; return; }
- vec3 n = normalize(vn); if (!gl_FrontFacing) n = -n;
+ vec3 n = normalize(vn); if (gl_FrontFacing != (sens > 0.)) n = -n;
  float cle = max(dot(n, normalize(vec3(-.45, -.75, .5))), 0.), douce = max(dot(n, normalize(vec3(.8, -.35, .1))), 0.), ciel = .5 + .5 * n.z, bord = pow(1. - max(-n.y, 0.), 3.);
  vec3 k = teinte.rgb;
  if (fibre > .5) { vec3 d = vp - pied; d -= axe * dot(d, axe); float a = atan(d.y, d.x + .001); float s = sin(a * 34. + sin(vh * .035) * .8) * .5 + sin(a * 71. + vh * .02) * .3; k *= 1. + .09 * s; }
@@ -27,28 +27,24 @@ function normales(p, ix) {
   for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
   return n;
 }
-let donnees;   // les points, en millimètres, gardés aussi pour les tests
-function lis() {
-  if (donnees) return donnees; const s = atob(G.b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i);
-  let k = 0; donnees = {};
-  for (const [id, np, ni] of G.pieces) {
-    const q = new Uint16Array(o.buffer.slice(k, k += np * 6)), ix = new Uint16Array(o.buffer.slice(k, k += ni * 2)), p = new Float32Array(np * 3); for (let i = 0; i < p.length; i++) p[i] = G.min[i % 3] + q[i] * G.ech;
-    const b = [0, 1, 2].map(a => { let x = 1e9, y = -1e9; for (let i = a; i < p.length; i += 3) { if (p[i] < x) x = p[i]; if (p[i] > y) y = p[i]; } return [x, y]; });
-    // l'axe : du milieu du haut au milieu du bas de la pièce
-    const h = b[2][1] - b[2][0], bout = f => { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < p.length; i += 3) if (f((p[i + 2] - b[2][0]) / h)) { m[0] += p[i]; m[1] += p[i + 1]; m[2] += p[i + 2]; n++; } return m.map(x => x / n); };
-    const lo = bout(t => t < .3), hi = bout(t => t > .7), d = hi.map((x, i) => x - lo[i]), l = Math.hypot(...d);
-    donnees[id] = { p, ix, b, axe: d.map(x => x / l), pied: lo };
-  }
-  return donnees;
+const lues = {};   // les points d'une pièce, en millimètres, lus la première fois qu'on en a besoin
+function lis(id) {
+  if (lues[id]) return lues[id]; const g = G(), [np, ni, b64] = g.pieces[id], s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i);
+  const q = new Uint16Array(o.buffer, 0, np * 3), ix = new Uint16Array(o.buffer, np * 6, ni), p = new Float32Array(np * 3); for (let i = 0; i < p.length; i++) p[i] = g.min[i % 3] + q[i] * g.ech;
+  const b = [0, 1, 2].map(a => { let x = 1e9, y = -1e9; for (let i = a; i < p.length; i += 3) { if (p[i] < x) x = p[i]; if (p[i] > y) y = p[i]; } return [x, y]; });
+  // l'axe des fibres : d'un bout à l'autre de la pièce, dans son sens le plus long
+  const k = b.map(x => x[1] - x[0]).reduce((m, x, i, l) => x > l[m] ? i : m, 0), h = b[k][1] - b[k][0], bout = f => { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < p.length; i += 3) if (f((p[i + k] - b[k][0]) / h)) { m[0] += p[i]; m[1] += p[i + 1]; m[2] += p[i + 2]; n++; } return m.map(x => x / n); };
+  const lo = bout(t => t < .3), hi = bout(t => t > .7), d = hi.map((x, i) => x - lo[i]), l = Math.hypot(...d);
+  return lues[id] = { p, ix, b, axe: d.map(x => x / l), pied: lo };
 }
+const piece = id => tampons[id] ||= (x => ({ axe: x.axe, pied: x.pied, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }))(lis(id));
 function pret() {
   if (gl) return true;
   try {
     gl = c.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return false;
     prog = gl.createProgram(); gl.attachShader(prog, ombreur(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, ombreur(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "n"); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error("lien");
-    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "tour", "teinte", "axe", "pied", "fibre", "plat"]) u[k] = gl.getUniformLocation(prog, k);
-    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); pieces = {};
-    const D = lis(); for (const id in D) { const x = D[id]; pieces[id] = { ...x, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }; }
+    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens"]) u[k] = gl.getUniformLocation(prog, k);
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); tampons = {};
     const s = [], ix = [], N = 14; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = Math.PI * i / N, b = 2 * Math.PI * j / N; s.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (i < N && j < N) { const k = i * (N + 1) + j; ix.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } }
     const f = new Float32Array(s); boule = { v: tampon(gl.ARRAY_BUFFER, f), n: tampon(gl.ARRAY_BUFFER, f), i: tampon(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), nb: ix.length, axe: [0, 0, 1], pied: [0, 0, 0] };
     return true;
@@ -56,59 +52,153 @@ function pret() {
 }
 c.addEventListener("webglcontextlost", e => { e.preventDefault(); gl = null; }); c.addEventListener("webglcontextrestored", () => { if (pret() && vue) redessine(); });
 
-/* Caméra : vue à plat (comme une planche), elle tourne autour de l'axe vertical de la jambe. */
-function matrice() {
-  const [x, y, z] = vue.centre, w = c.width, h = c.height, H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, co = Math.cos(vue.tour), si = Math.sin(vue.tour), p = .0011;
-  return new Float32Array([sx * co, 0, si * p, 0, -sx * si, 0, co * p, 0, 0, sy, 0, 0, -sx * (co * x - si * y), -sy * z, -p * (si * x + co * y), 1]);
+/* Caméra : vue à plat (comme une planche). Le doigt la fait tourner autour de l'axe vertical de l'écran. pente : -90 = vu de dessous. */
+function rotation() {
+  const c1 = Math.cos(vue.tour0), s1 = Math.sin(vue.tour0), c2 = Math.cos(vue.pente), s2 = Math.sin(vue.pente), c3 = Math.cos(vue.tour - vue.tour0), s3 = Math.sin(vue.tour - vue.tour0);
+  const X = [c1, -s1, 0], Y = [s1 * c2, c1 * c2, -s2], Z = [s1 * s2, c1 * s2, c2];   // l'écran : droite, profondeur, haut
+  return [X.map((x, i) => c3 * x - s3 * Y[i]), X.map((x, i) => s3 * x + c3 * Y[i]), Z];
 }
-function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = 1) {
-  gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); gl.uniform3fv(u.oc, oc); gl.uniform1f(u.ech, ech);
+function matrice([X, Y, Z]) {
+  const w = c.width, h = c.height, H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
+  return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X), -sy * d(Z), -p * d(Y), 1]);
+}
+function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = [1, 1, 1]) {
+  gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform1f(u.sens, ech[0]); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); gl.uniform3fv(u.oc, oc); gl.uniform3fv(u.ech, ech);
   gl.bindBuffer(gl.ARRAY_BUFFER, o.v); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.n); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.i); gl.drawElements(gl.TRIANGLES, o.nb, gl.UNSIGNED_SHORT, 0);
 }
+/* Un os. « ~ » devant : on dessine aussi celui de gauche, en miroir. */
+const gauche = (k, teinte, plat) => trace(piece(k), teinte, false, plat, [2 * G().midi, 0, 0], [-1, 1, 1]);
+function os(k, teinte, plat) { const m = k[0] === "~"; if (m) k = k.slice(1); trace(piece(k), teinte, false, plat); if (m) gauche(k, teinte, plat); }
 function redessine() { if (!demande) demande = requestAnimationFrame(() => { demande = 0; peins(); }); }
 function peins() {
   if (!gl || !vue || !c.isConnected) return;
   const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true);
-  gl.uniformMatrix4fv(u.m, false, matrice()); gl.uniform1f(u.tour, vue.tour);
-  for (const k of OS) trace(pieces[k], [...(k === vue.os ? [.55, .36, .72] : C_OS), 1]);
-  for (const n of vue.pleins) trace(pieces[n], [...(vue.marques[n] || rgb(TEINTES[n])), 1], true);
-  for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, vue.haut / 52);
-  if (vue.voiles.length) { gl.colorMask(false, false, false, false); for (const n of vue.voiles) trace(pieces[n], [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); for (const n of vue.voiles) trace(pieces[n], [...rgb(TEINTES[n]), .17]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
+  const rot = rotation(); gl.uniformMatrix4fv(u.m, false, matrice(rot)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i])));
+  for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...C_OS, 1]); for (const k of vue.os) os(k, [.55, .36, .72, 1]);
+  for (const n of vue.pleins) trace(piece(n), [...(vue.marques[n] || vue.teintes[n]), 1], true);
+  for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
+  // en transparence : les os qui cacheraient le muscle, et les muscles voisins
+  if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.teintes[n], .17)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
 }
-/* Quel muscle est à cet endroit de l'écran ? Le plus proche dans un rond de 44 px. */
+/* Quel muscle est à cet endroit de l'écran ? Le plus proche dans un rond de 44 px. Chaque muscle a son code en rouge, vert, bleu : 7 au plus. */
+const code = i => [i + 1 & 1, i + 1 >> 1 & 1, i + 1 >> 2 & 1];
+function plan(cx, cy, w, h) {
+  peins(); const px = new Uint8Array(w * h * 4); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => trace(piece(n), [...code(i), 1], false, true));
+  gl.readPixels(cx, cy, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); peins();
+  return k => { const v = [px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]; if (v.some(x => x && x !== 255)) return null; const i = (v[0] ? 1 : 0) + (v[1] ? 2 : 0) + (v[2] ? 4 : 0) - 1; return i < 0 ? null : vue.pleins[i]; };
+}
 function sous(x, y) {
-  if (!gl || !vue) return null; peins(); const r = c.getBoundingClientRect(), d = c.width / r.width, R = Math.round(22 * d), cx = Math.round((x - r.left) * d), cy = Math.round((r.bottom - y) * d), t = 2 * R + 1, px = new Uint8Array(t * t * 4);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); for (const k of OS) trace(pieces[k], [0, 0, 0, 1], false, true); vue.pleins.forEach((n, i) => trace(pieces[n], [+(i === 0), +(i === 1), +(i === 2), 1], false, true));
-  gl.readPixels(cx - R, cy - R, t, t, gl.RGBA, gl.UNSIGNED_BYTE, px); peins();
-  let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const k = (j * t + i) * 4, v = [0, 1, 2].findIndex(a => px[k + a] === 255); if (v < 0) continue; const q = (i - R) ** 2 + (j - R) ** 2; if (q < bd && q <= R * R) { bd = q; best = vue.pleins[v]; } }
+  if (!gl || !vue) return null; const r = c.getBoundingClientRect(), d = c.width / r.width, R = Math.round(22 * d), t = 2 * R + 1, lit = plan(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t);
+  let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const q = (i - R) ** 2 + (j - R) ** 2; if (q < bd && q <= R * R) { const n = lit(j * t + i); if (n !== null) { bd = q; best = n; } } }
   return best;
 }
 /* cadre : ce qu'on veut voir. Hauteur en mm, avec un peu d'air. */
-function cadre(ids, air = 1.12, mini = 0) {
-  const b = ids.map(k => pieces[k].b), z0 = Math.min(...b.map(x => x[2][0])), z1 = Math.max(...b.map(x => x[2][1])), x0 = Math.min(...b.map(x => x[0][0])), x1 = Math.max(...b.map(x => x[0][1])), y0 = Math.min(...b.map(x => x[1][0])), y1 = Math.max(...b.map(x => x[1][1]));
+function cadre(ids, air = 1.12, mini = 0, dessous = false) {
+  const b = ids.map(k => lis(k).b), z0 = Math.min(...b.map(x => x[2][0])), z1 = Math.max(...b.map(x => x[2][1])), x0 = Math.min(...b.map(x => x[0][0])), x1 = Math.max(...b.map(x => x[0][1])), y0 = Math.min(...b.map(x => x[1][0])), y1 = Math.max(...b.map(x => x[1][1]));
+  if (dessous) return { centre: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], haut: (y1 - y0) * air, large: (x1 - x0) * 1.25 };
   return { centre: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], haut: Math.max(mini || 0, (z1 - z0) * air), large: Math.hypot(x1 - x0, y1 - y0) * 1.05 };
 }
-/* Où regarder pour chaque os et repère du genou. tour : degrés, 0 = de face, 180 = de dos, + = vers le côté latéral. Points en mm, pris sur le modèle et relus à l'œil. */
-const POINTS = {
-  "os-coxal": { os: "os-coxal", tour: 0, air: 1.5 }, femur: { os: "femur", tour: 0 }, rotule: { os: "rotule", tour: 0, haut: 230 }, tibia: { os: "tibia", tour: 0 }, fibula: { os: "fibula", tour: 25 },
-  eiai: { tour: 50, haut: 260, points: [[-104.5, -113.3, 850]] }, "tuberosite-ischiatique": { tour: 180, haut: 300, points: [[-56.5, -34, 762.9]] }, "grand-trochanter": { tour: 30, haut: 300, points: [[-150.1, -74.9, 783.4]] },
-  "ligne-intertrochanterique": { tour: 0, haut: 240, points: [[-125, -91, 781], [-116, -89, 765], [-106.4, -89.8, 748]] }, "ligne-apre": { tour: 180, haut: 480, points: [[-105.1, -78.6, 645.9], [-98, -79.4, 595.4], [-85.5, -86.3, 550]] },
-  "condyles-femur": { tour: 180, haut: 240, points: [[-49.4, -49.8, 392.3], [-98, -53.4, 392.3]] }, "condyles-tibia": { tour: 0, haut: 240, points: [[-46, -98.1, 354], [-98, -104.8, 352]] }, "tuberosite-tibia": { tour: 0, haut: 240, points: [[-86, -114.3, 330]] }, "tete-fibula": { tour: 35, haut: 240, points: [[-116, -63, 352]] },
+/* Chaque vue : les os pleins, les os en transparence (~ = des deux côtés), et l'angle de départ. */
+const JAMBE = ["os-coxal", "femur", "rotule", "tibia", "fibula"], PIED = ["calcaneus", "talus", "naviculaire", "cuboide", "cuneiformes", "metatarsiens", "phalanges-pied"], BASSIN = ["~os-coxal", "sacrum", "coccyx"], COLONNE = ["atlas", "axis", "cervicales", "thoraciques", "lombaires", "disques"];
+const THORAX = ["~cotes", "~cartilages", "sternum", "manubrium", "xiphoide"], TETE = ["occipital", "~temporal", "~crane", "mandibule"], EPAULES = ["~clavicule", "~scapula", "~humerus"], BRAS = ["clavicule", "scapula", "humerus", "radius", "ulna"], MAIN = ["carpe", "pisiforme", "hamatum", "metacarpiens", "main-p1", "main-p2", "main-p3"];
+const VUES = {
+  "tete-cou-1": { t: 20, os: [...TETE, ...COLONNE, ...THORAX, "~clavicule", "~scapula"] }, "tete-cou-2": { t: 180, os: [...TETE, ...COLONNE, ...THORAX, "~scapula"] },
+  "tronc-1": { t: 0, os: [...COLONNE, ...THORAX, ...BASSIN] }, "tronc-2": { t: 0, os: [...COLONNE, ...THORAX, ...BASSIN] }, "tronc-3": { t: 180, os: [...COLONNE, ...THORAX, ...BASSIN, "~scapula"] },
+  "epaule-1": { t: 30, os: [...COLONNE, ...THORAX, ...EPAULES] }, "epaule-2": { t: 40, os: [...EPAULES, ...COLONNE, "sternum", "manubrium", "xiphoide"], v: ["~cotes", "~cartilages"] },
+  "epaule-3": { t: 180, os: ["occipital", "~temporal", "~crane", ...COLONNE, ...THORAX, ...BASSIN, ...EPAULES] }, "epaule-4": { t: 180, os: ["occipital", ...COLONNE, ...THORAX, ...EPAULES] },
+  "coude-1": { t: 30, os: [...BRAS, ...MAIN] }, "coude-2": { t: 50, os: [...BRAS, ...MAIN] }, "coude-3": { t: 180, os: [...BRAS, ...MAIN] },
+  "poignet-main-1": { t: -20, os: [...BRAS, ...MAIN] }, "poignet-main-2": { t: 40, os: [...BRAS, ...MAIN] }, "poignet-main-3": { t: 150, os: [...BRAS, ...MAIN] }, "poignet-main-4": { t: 180, os: [...BRAS, ...MAIN] }, "poignet-main-5": { t: 0, os: [...BRAS, ...MAIN] },
+  "hanche-1": { t: 20, os: [...BASSIN, "lombaires", "thoraciques", "disques", ...JAMBE.slice(1)] }, "hanche-2": { t: 15, os: [...BASSIN, ...JAMBE.slice(1)] }, "hanche-3": { t: 155, os: [...BASSIN, "lombaires", "disques", ...JAMBE.slice(1)] }, "hanche-4": { t: 180, os: [...BASSIN, "lombaires", "disques", ...JAMBE.slice(1)] },
+  "genou-1": { t: 10, os: JAMBE }, "genou-2": { t: 0, os: JAMBE }, "genou-3": { t: 180, os: JAMBE }, "genou-4": { t: 180, os: JAMBE },
+  "cheville-pied-1": { t: 200, os: [...JAMBE, ...PIED] }, "cheville-pied-2": { t: 220, os: [...JAMBE, ...PIED] }, "cheville-pied-3": { t: 60, os: [...JAMBE, ...PIED] }, "cheville-pied-4": { t: 28, pente: -90, os: [...JAMBE.slice(3), ...PIED] },
 };
-const FACE = [77, 78, 79, 80], TOUS = [77, 78, 79, 80, 81, 82, 83, 84];
-const VUES = { "genou-1": [77, 78, 79], "genou-2": [80], "genou-3": [81, 82], "genou-4": [83, 84] };
-const peut = d => d.mode === "point" ? !!POINTS[d.os] : /^genou-/.test(d.vue || "") && (d.mode === "touche" || TOUS.includes(d.n));
+const S_HANCHE = [...BASSIN, "lombaires", "disques", ...JAMBE.slice(1)], S_TRONC = [...COLONNE, ...THORAX, ...BASSIN], S_EPAULE = [...COLONNE, ...THORAX, ...EPAULES], S_BRAS = [...EPAULES, "sternum", "manubrium"], S_COUDE = [...BRAS, ...MAIN], S_MAIN = ["radius", "ulna", ...MAIN], S_PIED = [...JAMBE.slice(3), ...PIED], S_TETE = [...TETE, ...COLONNE, ...THORAX, "~clavicule", "~scapula"];
+/* Où regarder pour chaque os et repère. tour : degrés, 0 = de face, 180 = de dos, + = vers le côté latéral. Points en mm, pris sur le modèle et relus à l'œil. */
+const POINTS = {
+  "os-coxal": { squelette: JAMBE, os: ["os-coxal"], tour: 0, air: 1.5 }, femur: { squelette: JAMBE, os: ["femur"], tour: 0 }, rotule: { squelette: JAMBE, os: ["rotule"], tour: 0, haut: 230 }, tibia: { squelette: JAMBE, os: ["tibia"], tour: 0 }, fibula: { squelette: JAMBE, os: ["fibula"], tour: 25 },
+  eiai: { squelette: JAMBE, tour: 50, haut: 260, points: [[-104.5, -113.3, 850]] }, "tuberosite-ischiatique": { squelette: JAMBE, tour: 180, haut: 300, points: [[-56.5, -34, 762.9]] }, "grand-trochanter": { squelette: JAMBE, tour: 30, haut: 300, points: [[-150.1, -74.9, 783.4]] },
+  "ligne-intertrochanterique": { squelette: JAMBE, tour: 0, haut: 240, points: [[-125, -91, 781], [-116, -89, 765], [-106.4, -89.8, 748]] }, "ligne-apre": { squelette: JAMBE, tour: 180, haut: 480, points: [[-105.1, -78.6, 645.9], [-98, -79.4, 595.4], [-85.5, -86.3, 550]] },
+  "condyles-femur": { squelette: JAMBE, tour: 180, haut: 240, points: [[-49.4, -49.8, 392.3], [-98, -53.4, 392.3]] }, "condyles-tibia": { squelette: JAMBE, tour: 0, haut: 240, points: [[-46, -98.1, 354], [-98, -104.8, 352]] }, "tuberosite-tibia": { squelette: JAMBE, tour: 0, haut: 240, points: [[-86, -114.3, 330]] }, "tete-fibula": { squelette: JAMBE, tour: 35, haut: 240, points: [[-116, -63, 352]] },
+  "coccyx": { squelette: S_HANCHE, os: ["coccyx"], tour: 180, haut: 220 },
+  "sacrum": { squelette: S_HANCHE, os: ["sacrum"], tour: 180, haut: 260 },
+  "vertebres-cervicales": { squelette: S_TETE, os: ["atlas", "axis", "cervicales"], tour: 150, haut: 230 },
+  "vertebres-thoraciques": { squelette: S_TRONC, os: ["thoraciques"], tour: 150 },
+  "vertebres-lombaires": { squelette: S_TRONC, os: ["lombaires"], tour: 150, haut: 300 },
+  "cotes": { squelette: S_TRONC, os: ["~cotes"], tour: 20 },
+  "sternum": { squelette: S_TRONC, os: ["sternum", "manubrium", "xiphoide"], tour: 15, haut: 300 },
+  "xiphoide": { squelette: S_TRONC, os: ["xiphoide"], tour: 15, haut: 260 },
+  "clavicule": { squelette: S_EPAULE, os: ["clavicule"], tour: 0, haut: 240 },
+  "scapula": { squelette: S_EPAULE, os: ["scapula"], tour: 180, haut: 260 },
+  "humerus": { squelette: S_BRAS, os: ["humerus"], tour: 0 },
+  "radius": { squelette: S_COUDE, os: ["radius"], tour: 0 },
+  "ulna": { squelette: S_COUDE, os: ["ulna"], tour: 0 },
+  "calcaneus": { squelette: S_PIED, os: ["calcaneus"], tour: 110, haut: 210 },
+  "talus": { squelette: S_PIED, os: ["talus"], tour: 60, haut: 210 },
+  "naviculaire": { squelette: S_PIED, os: ["naviculaire"], tour: -40, haut: 210, pente: 35 },
+  "cuneiformes": { squelette: S_PIED, os: ["cuneiformes"], tour: 0, haut: 210, pente: 35 },
+  "metatarsiens": { squelette: S_PIED, os: ["metatarsiens"], tour: 20, haut: 210, pente: 35 },
+  "phalanges-pied": { squelette: S_PIED, os: ["phalanges-pied"], tour: 20, haut: 210, pente: 35 },
+  "carpe": { squelette: S_MAIN, os: ["carpe", "pisiforme", "hamatum"], tour: 0, haut: 190 },
+  "metacarpiens": { squelette: S_MAIN, os: ["metacarpiens"], tour: 0, haut: 200 },
+  "phalanges-main": { squelette: S_MAIN, os: ["main-p1", "main-p2", "main-p3"], tour: 0, haut: 220 },
+  "pisiforme": { squelette: S_MAIN, os: ["pisiforme"], tour: 0, haut: 150 },
+  "hamatum": { squelette: S_MAIN, os: ["hamatum"], tour: 0, haut: 150 },
+  "phalange-2": { squelette: S_MAIN, os: ["main-p2"], tour: 0, haut: 200 },
+  "phalange-3": { squelette: S_MAIN, os: ["main-p3"], tour: 0, haut: 200 },
+  "occipital": { squelette: S_TETE, os: ["occipital"], tour: 160, haut: 260 },
+  "temporal": { squelette: S_TETE, os: ["temporal"], tour: 95, haut: 260 },
+  "atlas": { squelette: S_TETE, os: ["atlas"], tour: 160, haut: 200 },
+  "axis": { squelette: S_TETE, os: ["axis"], tour: 160, haut: 200 },
+  "manubrium": { squelette: S_TETE, os: ["manubrium"], tour: 10, haut: 200 },
+  "crete-iliaque": { squelette: S_HANCHE, tour: 0, haut: 300, points: [[-101.3, -58.7, 957.9]] },
+  "eias": { squelette: S_HANCHE, tour: 35, haut: 280, points: [[-129.8, -139, 895.8]] },
+  "fosse-iliaque": { squelette: S_HANCHE, tour: -25, haut: 300, points: [[-100.8, -69.5, 914.5]] },
+  "pubis": { squelette: S_HANCHE, tour: 0, haut: 280, points: [[-19.3, -138.1, 799.4]] },
+  "petit-trochanter": { squelette: S_HANCHE, tour: 190, haut: 260, points: [[-93.2, -60.7, 746.2]] },
+  "tuberosite-gluteale": { squelette: S_HANCHE, tour: 195, haut: 300, points: [[-109.5, -75.4, 682.2]] },
+  "processus-epineux": { squelette: S_TRONC, tour: 150, haut: 220, points: [[-1.7, -29.6, 972.3]] },
+  "processus-transverse": { squelette: S_TRONC, tour: 180, haut: 220, points: [[-42.7, -61, 970.4], [41.3, -61.1, 969.6]] },
+  "acromion": { squelette: S_EPAULE, tour: 150, haut: 240, points: [[-166.4, -56.3, 1345]] },
+  "epine-scapula": { squelette: S_EPAULE, tour: 170, haut: 260, points: [[-86, -7.2, 1303.9], [-109, -14.3, 1316.4], [-130, -25, 1329.6]] },
+  "coracoide": { squelette: S_BRAS, tour: 10, haut: 240, points: [[-131.8, -102.8, 1323.3]] },
+  "bord-medial": { squelette: S_EPAULE, tour: 180, haut: 260, points: [[-58.9, -7, 1264.6]] },
+  "bord-lateral": { squelette: S_EPAULE, tour: 180, haut: 260, points: [[-125.1, -27.8, 1246.9]] },
+  "fosse-supra": { squelette: S_EPAULE, tour: 180, haut: 240, points: [[-85.7, -29.8, 1315.6]] },
+  "fosse-infra": { squelette: S_EPAULE, tour: 180, haut: 260, points: [[-93.9, -16.6, 1269.7]] },
+  "fosse-sub": { squelette: S_BRAS, tour: 0, haut: 260, points: [[-87, -13.5, 1260]] },
+  "glene": { squelette: ["scapula", "clavicule"], tour: 75, haut: 220, points: [[-140.8, -67.2, 1305.2]] },
+  "tubercule-majeur": { squelette: S_BRAS, tour: 50, haut: 240, points: [[-187.5, -71.8, 1324.5]] },
+  "tubercule-mineur": { squelette: S_BRAS, tour: 10, haut: 240, points: [[-164.9, -100.2, 1314.5]] },
+  "gouttiere": { squelette: S_BRAS, tour: 30, haut: 240, points: [[-180.5, -88.4, 1303.1]] },
+  "deltoidienne": { squelette: S_BRAS, tour: 60, haut: 400, points: [[-204.2, -77.4, 1203.7]] },
+  "olecrane": { squelette: S_COUDE, tour: 180, haut: 220, points: [[-206.5, -57, 1052.5]] },
+  "coronoide": { squelette: S_COUDE, tour: 20, haut: 200, points: [[-211.2, -80.9, 1033.3]] },
+  "tuberosite-radius": { squelette: S_COUDE, tour: 0, haut: 200, points: [[-231.6, -89.3, 999.3]] },
+  "styloide-radius": { squelette: S_COUDE, tour: -10, haut: 200, points: [[-279.5, -116.7, 811.2]] },
+  "epicondyle-lateral": { squelette: S_COUDE, tour: 0, haut: 220, points: [[-240.9, -61.2, 1054]] },
+  "epicondyle-medial": { squelette: S_COUDE, tour: 0, haut: 220, points: [[-177.8, -68.3, 1047.9]] },
+  "malleole-mediale": { squelette: S_PIED, tour: 0, haut: 260, points: [[-55.4, -87.1, -6]] },
+  "malleole-laterale": { squelette: S_PIED, tour: 40, haut: 260, points: [[-97.8, -54.1, -25.2]] },
+  "mastoide": { squelette: S_TETE, tour: 110, haut: 260, points: [[-58.5, -43.4, 1500]] },
+  "ligne-nucale": { squelette: S_TETE, tour: 155, haut: 260, points: [[-11.7, 9.1, 1513.4], [-25.9, 1, 1509.7], [-45.3, -14, 1511.8]] },
+};
+const VUE_SEULE = { 16: 155, 35: 12, 96: 125, 3: -10, 15: -45, 70: 10 };   // l'angle d'un muscle montré seul, quand celui de sa vue le cache
+const deLaVue = id => window.Moteur.VUE[id].m, teintesDe = id => Object.fromEntries(deLaVue(id).map((n, i) => [n, rgb(COULEURS[i])]));
+/* Une vue peut avoir un muscle absent du modèle : lui reste en dessin, les autres se touchent en 3D. */
+const peut = d => { if (!G()) return false; if (d.mode === "point") return !!POINTS[d.os]; if (!VUES[d.vue] || !a3d(d.n)) return false; return d.mode !== "touche" || deLaVue(d.vue).filter(a3d).length >= 2; };
 const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="img" aria-label="${aria}" data-trois='${JSON.stringify(d)}'><span class="aide">Tourne avec le doigt</span></div>` : null;
 
 let aTourne = false;
 function monte(racine) {
   const boite = racine.querySelector("[data-trois]"); if (!boite) { vue = null; return; }
   const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne) boite.querySelector(".aide").remove();
-  const v = { marques: {}, points: [], pleins: [], voiles: [], os: null };
-  if (d.mode === "point") { const p = POINTS[d.os]; v.tour = p.tour * Math.PI / 180; if (p.os) v.os = p.os; v.points = p.points || []; Object.assign(v, p.os ? cadre([p.os], p.air || 1.12, p.haut) : { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut || 260, large: 0 }); }
-  else if (d.mode === "touche") { v.pleins = VUES[d.vue]; v.tour = FACE.includes(v.pleins[0]) ? 0 : Math.PI; Object.assign(v, cadre(v.pleins.length === 2 && v.pleins[1] === 84 ? [83, 84] : v.pleins)); }
-  else { v.pleins = [d.n]; v.voiles = TOUS.filter(n => n !== d.n && FACE.includes(n) === FACE.includes(d.n)); v.tour = FACE.includes(d.n) ? 0 : Math.PI; Object.assign(v, cadre(d.n === 84 ? [84] : FACE.includes(d.n) ? FACE : [81, 82, 83], 1.12, 330)); }
+  const v = { marques: {}, points: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
+  if (d.mode === "point") { const p = POINTS[d.os]; v.tour = p.tour; v.pente = p.pente || 0; v.os = p.os || []; v.squelette = p.squelette; v.points = p.points || []; Object.assign(v, p.haut && v.points.length ? { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut, large: 0 } : cadre((p.cadre || v.os).map(k => k.replace("~", "")), p.air || 1.12, p.haut)); if (p.centre) v.centre = p.centre; }
+  else { const V = VUES[d.vue], l = deLaVue(d.vue).filter(a3d), ici = VUE_SEULE[d.n]; v.tour = V.t; v.pente = V.pente || 0; v.squelette = V.os; v.osVoiles = V.v || []; v.teintes = teintesDe(d.vue);
+    if (d.mode === "touche") { v.pleins = l; if (V.tt !== undefined) v.tour = V.tt; Object.assign(v, cadre(l, 1.08, 0, !!V.pente)); }
+    else { v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n], 1, 0, !!V.pente); Object.assign(v, seul, { haut: Math.max(Math.min(seul.haut * 1.5, tout.haut), seul.haut * 1.12, tout.haut * .5, 150), large: seul.large * 1.1 }); } }
+  v.tour *= Math.PI / 180; v.pente *= Math.PI / 180; v.tour0 = v.tour;
   vue = v; const base = v.tour; peins(); requestAnimationFrame(peins);
   // un petit balancement au début : on comprend que ça tourne
   const t0 = performance.now(), calme = matchMedia("(prefers-reduced-motion: reduce)").matches; let pris = false;
@@ -121,7 +211,7 @@ addEventListener("resize", redessine);
 /* Les couleurs des muscles ressemblent au vert et au rouge des réponses : on grise donc tout ce qui n'est pas la réponse. */
 const GRIS = [.80, .77, .72];
 const colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map(n => [n, f(n)])); redessine(); } };
-const choisit = n => colore(k => k === n ? undefined : rgb(TEINTES[k]).map((x, i) => x * .35 + GRIS[i] * .65));
+const choisit = n => colore(k => k === n ? undefined : vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65));
 const corrige = (bon, rate) => colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS);
-window.Trois = { html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
+window.Trois = { a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
 })();

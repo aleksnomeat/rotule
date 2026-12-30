@@ -25,7 +25,7 @@ function serre(v) {   // cadre serré sur ce qu'il y a à voir
   const [x, y, w, h] = v.cadre; return v.r === "genou" ? [x + 2, y + 1, 106, 262] : v.r === "hanche" ? [x, y, 118, h] : [x, y, w, h];
 }
 const SANS_MAIN = ["genou", "hanche"];   // là, un cadre intérieur cache la main, à droite
-function dessin(d) {   // le genou est en 3D quand le téléphone sait faire, sinon le dessin
+function dessin(d) {   // en 3D quand le téléphone sait faire et que le modèle a ce muscle, sinon le dessin
   let { vue, mode, n, points, zoom, os, figure } = d;
   if (figure !== undefined) { const f = D.figures[figure]; return `<svg class="dessin" viewBox="${f.cadre.join(" ")}" role="img" aria-label="Un corps qui bouge dans un plan">${f.s}</svg>`; }
   const v = X.VUE[vue], t3 = window.Trois?.html({ vue, mode, n, os }, `${esc(X.NOM_REGION[v.r])} en 3D`); if (t3) return t3;
@@ -253,7 +253,7 @@ function reglages() {
   <div class="bloc"><b>Petit son</b>${duo("son", ["1", "Oui"], ["0", "Non"], r.son ? "1" : "0")}</div>
   <div class="bloc"><b>Tes progrès</b><p class="petit doux">Ils sont gardés sur ce téléphone. Sauvegarde-les dans un fichier de temps en temps.</p><div class="duo"><button id="sauve">Sauvegarder</button><button id="rest">Restaurer</button></div><input type="file" id="fich" accept=".json,application/json" hidden></div>
   <div class="bloc"><b>Série : ${s.n} jour${s.n > 1 ? "s" : ""} · ${E.points} points</b><p class="petit doux">Une leçon suffit. Il te reste ${X.jokersRestants(E.serie, j)} joker${X.jokersRestants(E.serie, j) > 1 ? "s" : ""} cette semaine : ils partent tout seuls si tu rates un jour.</p></div>
-  ${window.Trois ? `<p class="petit doux">Genou en 3D : BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0, modèle allégé.</p>` : ""}</div></section>`);
+  ${window.Trois ? `<p class="petit doux">Corps en 3D : BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0, modèle allégé, et 7 muscles ajoutés par nous.</p>` : ""}</div></section>`);
   surClic("#ret", accueil);
   app.querySelectorAll("[data-r] button").forEach(b => b.onclick = () => { const k = b.parentNode.dataset.r; E.reglages[k] = k === "son" ? b.dataset.v === "1" : b.dataset.v; garde(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); if (k === "son") son(SON_OK); });
   for (const k of ["vise", "metier"]) $("#" + k).onchange = e => { r[k] = e.target.value || null; garde(); };

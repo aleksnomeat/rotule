@@ -108,7 +108,7 @@ const enPlan = p => p === "Soutien" ? "en soutien" : p === "3 plans" ? "dans les
 // Chaque type : bassin(f, version) -> { bon, faux[], ... } ou null si on n'a pas de quoi faire une vraie question.
 const TYPES = {
   touche: { pour: ["nom"], bassin: f => { const v = vuesDe(f.n).filter(v => v.m.length >= 2); return v.length ? { vues: v, faux: [] } : null; },
-    pose: (f, b, r) => { const v = un(b.vues, r); return { q: `Touche ${leMuscle(f.n)}`, dessin: { vue: v.id, mode: "touche" }, choix: v.m.map(n => ({ v: n })), bon: f.n, sem: { g: "muscle", n: f.n } }; } },
+    pose: (f, b, r) => { const v = un(b.vues, r); return { q: `Touche ${leMuscle(f.n)}`, dessin: { vue: v.id, mode: "touche", n: f.n }, choix: v.m.map(n => ({ v: n })), bon: f.n, sem: { g: "muscle", n: f.n } }; } },
   quiest: { pour: ["nom"], bassin: f => ({ faux: voisins(f.n), min: 3 }),
     pose: (f, b, r) => { const v = un(vuesDe(f.n), r); return { q: "C'est quel muscle ?", dessin: { vue: v.id, mode: "montre", n: f.n }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "muscle", n: f.n } }; } },
   ecris: { pour: ["nom"], palier: 2, bassin: () => ({ faux: [] }),
