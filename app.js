@@ -68,6 +68,12 @@ function corps(force, zoom) {   // zoom : { cadre, region }, on ne garde que les
   return `<div class="corps${zoom ? " pres" : ""}">${fondCorps.map((c, i) => `<svg viewBox="${cadre}" role="img" aria-label="Ton corps vu de ${i ? "dos" : "face"}, coloré selon ce que tu sais"><svg x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" viewBox="${cadre}"><g>${c.os}</g><g class="gris">${c.m.filter(m => !zoom || X.M[m[0]].r === zoom.region).map(m => m[1]).join("")}</g>${c.m.filter(m => !zoom || X.M[m[0]].r === zoom.region).map(m => { const f = force(m[0]); return f > .02 ? `<g class="eclat" data-m="${m[0]}" opacity="${f.toFixed(2)}">${m[1]}</g>` : ""; }).join("")}</svg></svg>`).join("")}</div>`;
 }
 
+/* Ton corps en 3D, coloré selon ce que tu sais. cote : décalé vers la gauche (-1 à 1). Sans 3D, les deux dessins. */
+let sans3d = false;
+const monCorps = (force, cote) => !sans3d && window.Trois?.htmlCorps(force, "Ton corps en entier, coloré selon ce que tu sais. Tourne-le avec le doigt", cote) || corps(force);
+document.addEventListener("load", e => { if (e.target.src?.endsWith("corps3d.js") && $("[data-corps]")) Trois.monte(app); }, true);
+document.addEventListener("error", e => { if (e.target.src?.endsWith("corps3d.js")) { sans3d = true; const b = $("[data-corps]"); if (b) { const f = JSON.parse(b.dataset.corps); b.outerHTML = corps(n => f[n] || 0); } } }, true);
+
 /* ---------- Navigation ---------- */
 const montre = h => { app.innerHTML = h; window.Trois?.monte(app); };
 const surClic = (s, f) => { const b = $(s); if (b) b.onclick = f; };
@@ -89,7 +95,7 @@ function suiteTest() {
 function finTest() {
   const b = X.testAppliquer(E, E.testEnCours, auj()); E.testEnCours = null; garde(); son(SON_FIN);
   montre(`<section class="ecran"><h1 style="padding-top:8px">Voilà d'où tu pars</h1><p class="doux">${b.score[0]} sur ${b.score[1]}. Plus c'est coloré, plus tu connais.</p>
-  ${corps(n => b.regions[X.M[n].r])}<p style="font-weight:600;padding:0 0 14px">${esc(b.phrase)}</p><button class="gros" id="go">Continuer</button></section>`);
+  ${monCorps(n => b.regions[X.M[n].r])}<p style="font-weight:600;padding:0 0 14px">${esc(b.phrase)}</p><button class="gros" id="go">Continuer</button></section>`);
   surClic("#go", lance);
 }
 
@@ -160,7 +166,7 @@ function accueil() {
   nettoie(); const j = auj(), reste = X.resteJours(E, j), pr = X.progres(E, j), dues = X.fichesDues(E, j).length;
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="chemin" aria-label="Voir le chemin">${I.chemin}</button><span class="marque">Rotule</span><button class="rond" id="reg" aria-label="Réglages">${I.reglages}</button></div>
   ${boutonSerie(j)}<button class="avance" id="progres" aria-label="Où tu en es : ${pr.appris} % du programme appris. Voir le détail"><span>${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${pr.appris} % du programme</span>${I.va}${jauge2(pr)}</button>
-  <div class="salle">${corps(n => X.eclat(E, n, j))}<canvas class="fonte" aria-hidden="true"></canvas></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="deux-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button></div></section>`);
+  <div class="salle">${monCorps(n => X.eclat(E, n, j), -.24)}${Object.keys(X.M).filter(n => X.eclat(E, +n, j)).length < 10 ? `<p class="dit-corps">Un muscle appris devient <b>rouge</b></p>` : ""}<canvas class="fonte" aria-hidden="true"></canvas></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="deux-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button></div></section>`);
   surClic("#progres", ecranProgres); surClic("#fiches", () => ecranFiches()); surClic("#zones", ecranReviser); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie());
   // le bonhomme : une case de pixel art = un nombre entier de points de l'écran, sinon il est flou
   const f = $(".fonte"), dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(Math.min(2.5, f.parentNode.clientHeight / 150) * dpr)) / dpr; f.style.width = FONTE.L * u + "px"; f.style.height = FONTE.H * u + "px"; f.style.bottom = -u + "px"; FONTE.joue(f, () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170));
@@ -237,7 +243,7 @@ function ecranReviser() {
 function ecranZones() {
   const j = auj(), l = X.zones(E, j), rien = !l.some(z => z.ouvert), art = X.themes(E, j).find(t => t.th === "arts");
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Retour">${I.retour}</button><span class="marque">Réviser</span><span class="rond"></span></div>
-  <h1 class="question">Quelle partie du corps ?</h1>${rien ? `<p class="doux petit">Elles s'ouvrent avec tes leçons. Les articulations sont déjà ouvertes.</p>` : ""}${corps(n => X.eclat(E, n, j))}
+  <h1 class="question">Quelle partie du corps ?</h1>${rien ? `<p class="doux petit">Elles s'ouvrent avec tes leçons. Les articulations sont déjà ouvertes.</p>` : ""}${monCorps(n => X.eclat(E, n, j))}
   <div class="zones">${l.map(z => `<button class="option" data-z="${z.r}"${z.ouvert ? "" : " disabled"}>${esc(z.nom)}<small>${!z.ouvert ? "Pas encore appris" : z.dus ? `${z.dus} à revoir` : "À jour"}</small></button>`).join("")}<button class="option" data-t="arts">${esc(art.nom)}<small>${art.dus ? `${art.dus} à revoir` : `${art.sus} sur ${art.sur}`}</small></button></div></section>`);
   surClic("#ret", ecranReviser); app.querySelectorAll("[data-z]").forEach(b => b.onclick = () => reviseZone(b.dataset.z)); surClic("[data-t]", () => reviseTheme("arts"));
 }

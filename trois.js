@@ -10,7 +10,7 @@ const c = document.createElement("canvas"); c.className = "toile";
 let gl, prog, prog2, u = {}, u2 = {}, tampons, boule, ecran, cache, vue = null, demande = 0;
 
 const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat3 rot; uniform vec3 oc, ech; varying vec3 vn, vp; varying float vh;
-void main(){ vec3 q = oc + p * ech; vn = rot * (n * sign(ech)); vp = q; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
+void main(){ vec3 q = oc + p * ech; vn = rot * (n * sign(ech)); vp = p; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
 const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -28,8 +28,8 @@ void main(){ if (plat > .5) { gl_FragColor = teinte; return; }
 
 /* Le trait autour des muscles : chaque muscle est peint avec son numéro dans une image cachée, puis on noircit là où le numéro change. */
 const VS2 = `attribute vec3 p; varying vec2 q; void main(){ q = p.xy * .5 + .5; gl_Position = vec4(p.xy, 0., 1.); }`;
-const FS2 = `precision mediump float; varying vec2 q; uniform sampler2D im; uniform vec2 pas;
-void main(){ float c = texture2D(im, q).r, n = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; n += step(.004, abs(texture2D(im, q + pas * vec2(cos(a), sin(a))).r - c)); } float k = smoothstep(.1, .62, n / 8.) * .85; gl_FragColor = vec4(vec3(.09, .04, .07) * k, k); }`;
+const FS2 = `precision mediump float; varying vec2 q; uniform sampler2D im; uniform vec2 pas; uniform float fort;
+void main(){ float c = texture2D(im, q).r, n = 0.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; n += step(.004, abs(texture2D(im, q + pas * vec2(cos(a), sin(a))).r - c)); } float k = smoothstep(.1, .62, n / 8.) * fort; gl_FragColor = vec4(vec3(.09, .04, .07) * k, k); }`;
 function ombreur(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; }
 const tampon = (t, d) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
 function normales(p, ix) {
@@ -67,7 +67,7 @@ function pret() {
     gl = c.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return false;
     prog = gl.createProgram(); gl.attachShader(prog, ombreur(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, ombreur(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "n"); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error("lien");
     gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens", "bouts", "tendon"]) u[k] = gl.getUniformLocation(prog, k); gl.uniform3fv(u.tendon, C_TENDON);
-    prog2 = gl.createProgram(); gl.attachShader(prog2, ombreur(gl.VERTEX_SHADER, VS2)); gl.attachShader(prog2, ombreur(gl.FRAGMENT_SHADER, FS2)); gl.bindAttribLocation(prog2, 0, "p"); gl.linkProgram(prog2); if (!gl.getProgramParameter(prog2, gl.LINK_STATUS)) throw Error("lien 2"); for (const k of ["im", "pas"]) u2[k] = gl.getUniformLocation(prog2, k); cache = null;
+    prog2 = gl.createProgram(); gl.attachShader(prog2, ombreur(gl.VERTEX_SHADER, VS2)); gl.attachShader(prog2, ombreur(gl.FRAGMENT_SHADER, FS2)); gl.bindAttribLocation(prog2, 0, "p"); gl.linkProgram(prog2); if (!gl.getProgramParameter(prog2, gl.LINK_STATUS)) throw Error("lien 2"); for (const k of ["im", "pas", "fort"]) u2[k] = gl.getUniformLocation(prog2, k); cache = null;
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); tampons = {};
     const s = [], ix = [], N = 14; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = Math.PI * i / N, b = 2 * Math.PI * j / N; s.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (i < N && j < N) { const k = i * (N + 1) + j; ix.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } }
     const f = new Float32Array(s); boule = { v: tampon(gl.ARRAY_BUFFER, f), n: tampon(gl.ARRAY_BUFFER, f), i: tampon(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), nb: ix.length, axe: [0, 0, 1], pied: [0, 0, 0] }; ecran = tampon(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]));
@@ -84,19 +84,19 @@ function rotation(vue) {
 }
 function matrice([X, Y, Z], w, h, vue) {
   const H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
-  return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X), -sy * d(Z), -p * d(Y), 1]);
+  return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X) + (vue.cote || 0), -sy * d(Z), -p * d(Y), 1]);
 }
 function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = [1, 1, 1]) {
   gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform1f(u.sens, ech[0]); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); if (fibre) gl.uniform4fv(u.bouts, o.bouts); gl.uniform3fv(u.oc, oc); gl.uniform3fv(u.ech, ech);
   gl.bindBuffer(gl.ARRAY_BUFFER, o.v); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.n); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.i); gl.drawElements(gl.TRIANGLES, o.nb, gl.UNSIGNED_SHORT, 0);
 }
 /* Un os. « ~ » devant : on dessine aussi celui de gauche, en miroir. */
-const gauche = (k, teinte, plat) => trace(piece(k), teinte, false, plat, [2 * G().midi, 0, 0], [-1, 1, 1]);
+const gauche = (k, teinte, plat, fibre) => trace(piece(k), teinte, fibre, plat, [2 * G().midi, 0, 0], [-1, 1, 1]);
 function os(k, teinte, plat) { const m = k[0] === "~"; if (m) k = k.slice(1); trace(piece(k), teinte, false, plat); if (m) gauche(k, teinte, plat); }
 function redessine() { if (!demande) demande = requestAnimationFrame(() => { demande = 0; peins(); }); }
 function peins() {
   if (!gl || !vue || !c.isConnected) return;
-  const r = c.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const r = c.getBoundingClientRect(), d = Math.min(vue.deux ? 2 : 3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); miniature(d);
   const passe = f => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!vue.double) { gl.viewport(0, 0, w, h); return f(w); } const m = w >> 1, tour = vue.tour; gl.viewport(0, 0, m, h); f(m); gl.viewport(m, 0, m, h); vue.tour = tour + Math.PI; f(m); vue.tour = tour; gl.viewport(0, 0, w, h); };
   passe(scene); if (vue.pleins.length) contours(passe, w, h, d); etiquettes(r);
@@ -109,8 +109,8 @@ function contours(passe, w, h, d) {
     gl.bindRenderbuffer(gl.RENDERBUFFER, z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z); cache = { f, t, z, w, h, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE };
   }
   if (!cache.ok) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return; }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); passe(l => { camera(l); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.os) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => trace(piece(n), [(i + 1) / 40, 0, 0, 1], false, true)); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.useProgram(prog2); gl.bindTexture(gl.TEXTURE_2D, cache.t); gl.uniform1i(u2.im, 0); gl.uniform2f(u2.pas, 1.1 * d / w, 1.1 * d / h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, ecran); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); passe(l => { camera(l); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.os) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => { trace(piece(n), [vue.deux ? (i * 7 % 50 + 1) / 51 : (i + 1) / 40, 0, 0, 1], false, true); if (vue.deux) gauche(n, [((i * 7 + 25) % 50 + 1) / 51, 0, 0, 1], true); }); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(prog2); gl.bindTexture(gl.TEXTURE_2D, cache.t); gl.uniform1i(u2.im, 0); gl.uniform1f(u2.fort, vue.deux ? .4 : .85); gl.uniform2f(u2.pas, 1.1 * d / w, 1.1 * d / h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, ecran); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
 }
 /* Le petit corps dans un coin : il montre où on est. Peint à part, puis recopié dans sa case. */
 function miniature(d) {
@@ -139,9 +139,9 @@ function nomme(l) {
 }
 function scene(large) {
   camera(large);
-  for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...C_OS, 1]); for (const k of vue.os) os(k, [...C_OSVU, 1]);
-  for (const n of vue.pleins) trace(piece(n), [...(vue.marques[n] || vue.teintes[n]), 1], true);
-  for (const o of vue.rubans) trace(o, [...C_RUBAN, 1]);
+  for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...(vue.deux ? C_IVOIRE : C_OS), 1]); for (const k of vue.os) os(k, [...C_OSVU, 1]);
+  for (const n of vue.pleins) { const t = [...(vue.marques[n] || vue.teintes[n]), 1]; trace(piece(n), t, true); if (vue.deux) gauche(n, t, false, true); }
+  for (const o of vue.rubans) trace(o, [...(vue.deux ? C_IVOIRE : C_RUBAN), 1]);
   if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
   // en transparence : les os qui cacheraient le muscle, et les muscles voisins
   if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.un ? VOISIN : vue.teintes[n], .26)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
@@ -273,7 +273,7 @@ const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="
 
 let aTourne = false;
 function monte(racine) {
-  const boite = racine.querySelector("[data-trois]"); if (!boite) { vue = null; return; }
+  const boite = racine.querySelector("[data-trois]"); if (!boite) { vue = null; const b = racine.querySelector("[data-corps]"); if (b) entier(b); return; }
   const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne) boite.querySelector(".aide").remove();
   const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
   if (d.mode === "exo") {   // les muscles d'un exo, de face et de dos en même temps
@@ -288,15 +288,34 @@ function monte(racine) {
   // un petit balancement au début : on comprend que ça tourne
   const t0 = performance.now(), calme = matchMedia("(prefers-reduced-motion: reduce)").matches; let pris = false;
   const danse = t => { if (pris || vue !== v || calme) return; const k = (t - t0) / 1600; if (k >= 1) { v.tour = base; peins(); return; } v.tour = base + Math.sin(k * Math.PI * 2) * .3 * (1 - k); peins(); requestAnimationFrame(danse); }; if (!aTourne) requestAnimationFrame(danse);
-  let x0, dx, vit = 0, dernier; c.onpointerdown = e => { pris = true; x0 = e.clientX; dx = 0; vit = 0; dernier = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} };
+  doigt(v, boite, calme, () => { pris = true; });
+}
+/* Le doigt fait tourner le corps, qui glisse encore un peu quand on lâche. Un simple toucher désigne un muscle. */
+function doigt(v, boite, calme, prend) {
+  let x0, dx, vit = 0, dernier; c.onpointerdown = e => { prend(); x0 = e.clientX; dx = 0; vit = 0; dernier = e.clientX; try { c.setPointerCapture(e.pointerId); } catch (_) {} };
   c.onpointermove = e => { if (x0 === undefined) return; const p = e.clientX - dernier; dernier = e.clientX; dx = Math.max(dx, Math.abs(e.clientX - x0)); if (dx > 8) { vit = p * .012; v.tour += vit; if (!aTourne) { aTourne = true; boite.querySelector(".aide")?.remove(); } redessine(); } };
   c.onpointerup = c.onpointercancel = e => { const tap = e.type === "pointerup" && dx <= 8 && x0 !== undefined; x0 = undefined; if (tap) boite.dispatchEvent(new CustomEvent("touche3d", { detail: { x: e.clientX, y: e.clientY } })); else if (!calme) { vit = Math.max(-.06, Math.min(.06, vit)); const glisse = () => { if (x0 !== undefined || vue !== v || Math.abs(vit) < .002) return; vit *= .93; v.tour += vit; peins(); requestAnimationFrame(glisse); }; glisse(); } };
 }
 addEventListener("resize", redessine);
+/* Le corps entier, des deux côtés, debout. En plâtre au départ, il prend sa couleur avec ce qu'on apprend. Il fait un tour complet, puis le doigt le tourne.
+   Les pièces se préparent petit à petit (8 ms par image) : l'écran ne se bloque jamais. */
+const PLATRE = [1.02, .97, .90], C_IVOIRE = [1.04, .98, .86], TOUR = 14000;
+/* La ligne blanche, entre les deux droits de l'abdomen : un ruban clair qui suit leur bord. Sans elle, on voit une fente. */
+const ligneBlanche = () => tampons["=blanche"] ||= (p => { const t = {}; for (let i = 0; i < p.length; i += 3) { const z = Math.round(p[i + 2] / 30); if (!t[z] || p[i] > t[z][0]) t[z] = [p[i], p[i + 1], p[i + 2]]; } return tube(Object.values(t).sort((a, b) => a[2] - b[2]).map(q => [G().midi, q[1] + 1, q[2]]), 5.5); })(lis(7).p);
+const htmlCorps = (force, aria, cote = 0) => { const k = document.createElement("i"); k.className = "corps3"; k.setAttribute("role", "img"); k.setAttribute("aria-label", aria); k.dataset.corps = JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +force(+n).toFixed(2)]).filter(x => x[1] > .02))); k.dataset.cote = cote; return pret() ? k.outerHTML : null; };
+function entier(boite) {
+  if (!G()) return;   // corps3d.js arrive encore : app.js rappelle « monte » quand il est là
+  const forces = JSON.parse(boite.dataset.corps), l = Object.keys(G().pieces).filter(k => +k).map(Number), calme = matchMedia("(prefers-reduced-motion: reduce)").matches, repos = -.42;
+  const v = { deux: true, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: Object.fromEntries(l.map(n => { const f = forces[n] || 0; return [n, PLATRE.map((x, i) => x + (MUSCLE[i] * 1.05 - x) * f)]; })) };
+  boite.prepend(c); vue = null; let pris = false; const reste = [...CORPS.map(k => k.replace("~", "")), ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
+  const tourne = t0 => { let avant = t0, n = 0, lent = 0; const pas = t => { if (pris || vue !== v || !ici()) return; const k = (t - t0) / TOUR; if (t - avant > 70 && n++ > 3) lent++; if (k >= 1 || lent > 8) { v.tour = repos; return peins(); } if (t - avant >= 30) { avant = t; const e = k * k * (3 - 2 * k); v.tour = repos + e * 2 * Math.PI; peins(); } requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
+  const charge = () => { if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge); v.rubans = [ligneBlanche()]; vue = v; peins(); boite.classList.add("la"); doigt(v, boite, calme, () => { pris = true; }); if (!calme) setTimeout(() => tourne(performance.now()), 900); };
+  charge();
+}
 /* Après la réponse : vert, rouge, et tout le reste s'éteint. Les noms se posent sur les muscles. */
 const GRIS = [.47, .40, .40];
 const colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map(n => [n, f(n)])); redessine(); } };
 const choisit = n => colore(k => k === n ? undefined : vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65));
 const corrige = (bon, rate) => { if (vue) nomme([[bon, "juste"], ...(rate !== null && rate !== undefined && rate !== bon ? [[rate, "faux"]] : [])]); colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); };
-window.Trois = { tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
+window.Trois = { htmlCorps, tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
 })();

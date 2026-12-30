@@ -37,6 +37,9 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .fonte{position:absolute;left:50%;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none}
 .corps{display:flex;justify-content:center;gap:4px;flex:1;min-height:0;padding-bottom:14px}
 .corps svg{height:100%;flex:1;min-width:0}
+.corps3{position:relative;display:block;flex:1;min-width:0;min-height:0}.corps3 .toile{opacity:0;transition:opacity .5s}.corps3.la .toile{opacity:1}
+.salle:has(.corps3) .fonte{left:81%}
+.dit-corps{display:none;position:absolute;right:0;top:18px;width:104px;font-size:14.5px;line-height:1.3;color:var(--gris);pointer-events:none} .dit-corps b{color:#B8362C} .salle:has(.corps3) .dit-corps{display:block}
 .gris path{stroke:#C4BEAF!important;stroke-opacity:1!important}
 .gris path:not([fill=none]){fill:#DDD8CA!important;fill-opacity:1!important}
 .eclat{transition:opacity 1.2s ease}
@@ -62,6 +65,7 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
 .zones .option{min-height:62px;padding:8px 14px;font-size:17px;line-height:1.2}
 .zones .option:disabled{background:none;color:var(--gris)}
+@media (max-height:600px){.zones .option:disabled small{display:none}.zones .option{min-height:50px;padding:4px 12px}}
 
 /* séance */
 .barre{display:flex;align-items:center;gap:8px;flex:none;margin:0 -8px 4px}
