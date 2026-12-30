@@ -175,3 +175,25 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .rep.oubliee{border-style:dashed}
 .zones .theme{background:var(--lilas);border-color:transparent}
 .scene>.corps{height:100%;padding-bottom:0}
+.zones .theme.large{grid-column:1/-1}
+.schema{background:var(--sable,#ECEAE2);border-radius:14px}.schema text{font-size:12.5px;fill:var(--gris);font-family:inherit}.schema .fort{font-weight:750;fill:var(--violet)}
+.schema .fond{fill:none}.schema .vif{fill:var(--violet);opacity:.28}.schema .axe{fill:none;stroke:#8b8a85;stroke-width:1.5}.schema .ligne{stroke:#8b8a85;stroke-width:1.5;stroke-dasharray:4 4}.schema .ligne.on{stroke:var(--violet);stroke-width:5;stroke-dasharray:none}
+.schema .courbe{fill:none;stroke:#b9563d;stroke-width:3.5;stroke-linecap:round}.schema .courbe.violet{stroke:var(--violet)}.schema .rond,.schema .allumee{fill:var(--violet)}.schema .tviolet{fill:var(--violet);font-weight:700}.schema .tterre{fill:#a0452d;font-weight:700}
+.schema .barreg{fill:#b9563d}.schema .eteinte{fill:none;stroke:#b5b3ab;stroke-width:1.5}.schema .pale{fill:var(--violet);opacity:.25}
+.fiche .dit{font-weight:650}
+
+/* Les fiches à lire */
+.liens{display:flex;justify-content:space-around;flex:none}
+.liste{display:grid;gap:8px;flex:1;min-height:0;align-content:start;padding-bottom:12px} .liste .option{padding:9px 14px;font-size:17px;line-height:1.25} .liste small .su{color:var(--juste);margin-right:5px} .su svg{width:16px;height:16px;vertical-align:-3px;stroke-width:3.4}
+.rubrique{font-size:15px;font-weight:700;color:var(--gris);padding:8px 2px 0} .rubrique:first-child{padding-top:0}
+h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris);letter-spacing:0;margin-top:2px}
+.vignette{flex:0 0 31%;min-height:150px;display:flex;margin-bottom:8px} .vignette>*{flex:1;height:100%;min-width:0}
+.lecture{flex:1;min-height:0;display:block;margin-bottom:10px}
+.point-cle{display:grid;gap:5px;width:100%;text-align:left;border:0;border-bottom:2px solid var(--trait);background:none;padding:12px 4px 12px 12px;font-size:16.5px;line-height:1.35;color:var(--ardoise);border-left:4px solid transparent}
+.point-cle[aria-pressed=true]{border-left-color:var(--violet)} .point-cle>b{font-size:18px;line-height:1.25} .point-cle small{display:block;font-size:14.5px;font-weight:500;color:var(--gris)} .point-cle i{font-style:normal;font-weight:650} .point-cle .dit{font-weight:650;color:var(--violet)} .point-cle .gestes{display:grid}
+.sources{padding:6px 4px 10px 12px;color:var(--gris);font-size:14.5px} .sources summary{min-height:44px;display:flex;align-items:center;font-weight:650;font-size:15px} .sources a{display:flex;align-items:center;min-height:44px;color:var(--gris);line-height:1.3}
+.schema .courbe.terre{stroke:#b9563d}
+.liste.deux{grid-template-columns:1fr 1fr} .liste.deux .rubrique{grid-column:1/-1} .liste.deux .option{hyphens:auto;min-height:64px}
+.liste{grid-auto-rows:max-content} .liste.deux .large{grid-column:1/-1} .liste .du{color:var(--violet)}
+.preuve{flex:1;display:grid;align-content:center;gap:12px;font-size:18px;line-height:1.4} .preuve h1{font-size:32px}
+.preuves{display:flex;justify-content:center;gap:14px;padding:12px 0} .preuves i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:18px;border:2px solid var(--trait);color:var(--gris)} .preuves .plein{background:var(--violet);border-color:var(--violet);color:#fff} .preuves svg{width:24px;height:24px;stroke-width:3.2} .vide{flex:1}
