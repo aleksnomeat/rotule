@@ -132,7 +132,7 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .fiche h1 small{display:block;font-size:15px;font-weight:500;color:var(--gris);letter-spacing:0;margin-top:2px}
 .lignes{display:grid;gap:7px;flex:none}
 .lignes>div{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:16px;line-height:1.28}
-.lignes>div>b{font-size:14px;font-weight:650;color:var(--gris);padding-top:1.5px}
+.lettres{display:block;font-size:14px;color:var(--gris)} .lignes>div>b{font-size:14px;font-weight:650;color:var(--gris);padding-top:1.5px}
 .gestes{display:grid;gap:6px}
 .geste{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .geste .plan{font-size:12.5px;padding:5px 8px}
