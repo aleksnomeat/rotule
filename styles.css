@@ -33,6 +33,8 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .marque{font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--violet)}
 .ligne{text-align:center;font-weight:650;font-variant-numeric:tabular-nums;padding:4px 0 8px;flex:none}
 .corps.pres{padding:12px 0}
+.salle{position:relative;flex:1;min-height:0;display:flex}.salle .corps{flex:1;min-width:0}
+.fonte{position:absolute;left:50%;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none}
 .corps{display:flex;justify-content:center;gap:4px;flex:1;min-height:0;padding-bottom:14px}
 .corps svg{height:100%;flex:1;min-width:0}
 .gris path{stroke:#C4BEAF!important;stroke-opacity:1!important}

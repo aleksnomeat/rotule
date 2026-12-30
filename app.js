@@ -93,6 +93,53 @@ function finTest() {
   surClic("#go", lance);
 }
 
+/* ---------- Le bonhomme en pixels : un épaulé-jeté, en boucle, debout sur « Continuer » ---------- */
+const FONTE = (() => {
+  const L = 48, H = 47, SOL = 45, C = { e: "#2A1B33", p: "#E8AE86", o: "#C98A63", c: "#5A3524", v: "#6B3F93", f: "#4A2568", b: "#FFFFFF", r: "#D2452F", s: "#A93222", j: "#E3A93B", a: "#8E8A98", g: "#5B5866", t: "#CFC8B8", k: "#C4553F" };
+  /* Une pose : épaules, bassin, genou, pied, coude, main (le côté droit ; le gauche est son miroir), barre, talons levés, visage. */
+  const P = {
+    debout: { S: 23, B: 33, K: [4, 38], F: 4, A: [9, 29], M: [8, 34], y: 39, vis: "bien" },
+    pret: { S: 28, B: 38, K: [8, 37], F: 6, A: [10, 34], y: 39 }, genou: { S: 26, B: 36, K: [7, 38], F: 6, A: [10, 31], y: 36, vis: "dur" },
+    tire: { S: 20, B: 30, K: [4, 36], F: 5, A: [11, 25], y: 30, T: 2, vis: "dur", plie: 1 }, passe: { S: 23, B: 33, K: [7, 37], F: 6, A: [13, 25], y: 25, T: 1, vis: "dur", plie: 1 },
+    recoit: { S: 29, B: 39, K: [10, 36], F: 8, A: [10, 33], y: 29, vis: "dur", plie: 1 }, monte: { S: 26, B: 36, K: [8, 37], F: 7, A: [10, 30], y: 26, vis: "dur" },
+    epaule: { S: 23, B: 33, K: [5, 38], F: 6, A: [10, 27], y: 23 }, souffle: { S: 23, B: 33, K: [5, 38], F: 6, A: [10, 27], y: 23, vis: "souffle" }, flechit: { S: 25, B: 35, K: [7, 38], F: 6, A: [10, 29], y: 25, vis: "dur", plie: 1 },
+    pousse: { S: 21, B: 31, K: [5, 37], F: 6, A: [11, 20], y: 15, T: 2, vis: "dur", plie: 1 }, fente: { S: 26, B: 35, K: [9, 38], F: 11, A: [10, 20], y: 13, vis: "dur", plie: 1 },
+    haut: { S: 23, B: 33, K: [4, 38], F: 5, A: [10, 17], y: 10, vis: "bien" }, lache: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 20], M: [13, 14], y: 19, vis: "bien" }, leve: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 22], M: [13, 15], vis: "bien" }
+  };
+  const FILM = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 300], ["monte", 130], ["epaule", 260], ["souffle", 260], ["epaule", 200], ["flechit", 150], ["pousse", 80], ["fente", 320], ["haut", 130], ["haut", 160, { d: 1 }], ["haut", 160], ["haut", 160, { d: 1 }], ["haut", 520, { eclat: 1 }], ["lache", 70], ["leve", 60, { y: 30 }], ["leve", 90, { y: 39, boum: 2 }], ["leve", 90, { y: 36, boum: 1 }], ["leve", 260, { y: 39 }], ["debout", 500]];
+  let g; const met = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || y >= H || x > 23) return; g[y * L + 24 + x] = c; g[y * L + 23 - x] = c; };
+  const rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) met(x + i, y + j, c); };
+  const membre = ([x0, y0], [x1, y1], c, l = 3) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) rect(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n) - (l > 2 ? 1 : 0), l, l > 2 ? 3 : 2, c); };
+  function image(nom, plus = {}) {
+    const o = { ...P[nom], ...plus }, corps = new Array(L * H).fill(null), fer = new Array(L * H).fill(null), S = o.S, y = o.y, t = o.T || 0, M = o.M || [10, y]; g = corps;
+    // jambes, short et chaussures
+    const pied = SOL - 3 - t; membre([3, o.B], o.K, "p"); membre(o.K, [o.F, pied], "p"); membre([3, o.B], [(3 + o.K[0]) / 2, (o.B + o.K[1]) / 2], "f"); rect(o.F - 1, pied, 3, 1, "b"); rect(o.F - 1, pied + 1, 4, 2, "k");
+    // maillot
+    rect(0, S, 6, 2, "p"); rect(0, S + 1, 5, o.B - S, "v"); rect(3, S, 1, 3, "v"); rect(0, S, 2, 2, "p"); rect(0, o.B - 2, 5, 2, "j"); rect(4, S + 3, 1, Math.max(1, o.B - S - 5), "f");
+    // tête
+    const T = S - 10; rect(0, T + 1, 5, 8, "p"); rect(0, T, 4, 3, "c"); rect(4, T + 1, 1, 3, "c"); rect(0, T + 2, 5, 1, "r"); rect(5, T + 5, 1, 2, "o"); rect(0, T + 9, 2, 1, "o");
+    if (o.vis === "dur") { rect(1, T + 5, 2, 1, "e"); rect(0, T + 7, 2, 1, "b"); rect(3, T + 6, 1, 1, "k"); } else if (o.vis === "bien") { met(2, T + 4, "e"); met(1, T + 5, "e"); met(3, T + 5, "e"); rect(0, T + 8, 2, 1, "e"); met(2, T + 7, "e"); } else { rect(2, T + 4, 1, 2, "e"); rect(0, T + 7, o.vis === "souffle" ? 1 : 2, o.vis === "souffle" ? 2 : 1, "o"); }
+    // la barre passe devant le corps, les bras devant la barre
+    const bras = new Array(L * H).fill(null); g = bras; membre([6, S + 2], o.A, "p"); membre(o.A, M, "p"); rect(5, S + 1, 2, 2, "v");
+    const flex = o.plie ? 1 : 0; if (y !== undefined) { g = fer; rect(0, y, 14, 1, "a"); rect(14, y + flex, 9, 1, "a"); rect(0, y + 1, 14, 1, "g"); rect(14, y + 1 + flex, 9, 1, "g"); rect(16, y - 6 + flex, 3, 13, "r"); rect(18, y - 6 + flex, 1, 13, "s"); rect(19, y - 4 + flex, 2, 9, "j"); rect(16, y - 6 + flex, 1, 2, "b"); }
+    const poing = new Array(L * H).fill(null); g = poing; rect(M[0] - 1, M[1] - 1, 3, 3, "p"); rect(M[0] - 1, M[1] + 1, 3, 1, "o");
+    // un trait sombre autour de chaque couche
+    const sortie = new Array(L * H).fill(null), pose = c => { for (let i = 0; i < L * H; i++) if (!c[i]) { const x = i % L; if (x > 0 && c[i - 1] || x < L - 1 && c[i + 1] || c[i - L] || c[i + L]) sortie[i] = "e"; } for (let i = 0; i < L * H; i++) if (c[i]) sortie[i] = c[i]; };
+    pose(corps); pose(fer); pose(bras); g = sortie; if (y !== undefined) for (let i = 0; i < L * H; i++) if (fer[i] && !bras[i] && (nom === "epaule" || nom === "souffle" || nom === "recoit" || nom === "monte" || nom === "flechit")) sortie[i] = fer[i]; pose(poing); g = sortie;
+    if (o.boum) { for (const [x, h] of [[13, 1], [22, 1], [11, 2], [23, 3]]) rect(x, SOL - h - (o.boum === 1 ? 2 : 0), 1, 1, "t"); rect(12, SOL - 1, 2, 1, "t"); }
+    if (o.eclat) for (const [x, y] of [[8, 3], [14, 1], [22, 5]]) { met(x, y, "j"); met(x - 1, y + 1, "j"); met(x + 1, y + 1, "j"); met(x, y + 2, "j"); }
+    return { px: sortie, d: o.d || 0 };
+  }
+  const rvb = Object.fromEntries(Object.entries(C).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]));
+  let images; const prepare = () => images ||= FILM.map(([n, , p]) => { const { px, d } = image(n, p), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
+  /* Lance le film dans une toile. Il s'arrête tout seul quand la toile quitte l'écran. */
+  function joue(k, choc) {
+    k.width = L; k.height = H; const x = k.getContext("2d"), l = prepare(); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[17], 0, 0);
+    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (FILM[i][2]?.boum === 2) choc?.(); const t = FILM[i][1]; i = (i + 1) % FILM.length; setTimeout(pas, t); }; pas();
+  }
+  return { joue, L, H, FILM, prepare };
+})();
+
 /* ---------- Accueil : un gros bouton ---------- */
 function annonce() {
   if (E.correction) return `La correction de ton examen blanc`;
@@ -107,12 +154,16 @@ function annonce() {
   if (s.type === "rattrapage") return `${r} : ce que tu as raté`;
   return `${r}${s.etape.r === "unite0" ? "" : s.etape.p ? `, palier ${s.etape.p}` : ", os et articulations"} : leçon ${s.num} sur ${s.sur}`;
 }
+let neuve = false;   // une nouvelle version est prête : on passe dessus en revenant à l'accueil, jamais au milieu d'une question
 function accueil() {
+  if (neuve) return location.reload();
   nettoie(); const j = auj(), reste = X.resteJours(E, j), pr = X.progres(E, j), dues = X.fichesDues(E, j).length;
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="chemin" aria-label="Voir le chemin">${I.chemin}</button><span class="marque">Rotule</span><button class="rond" id="reg" aria-label="Réglages">${I.reglages}</button></div>
   ${boutonSerie(j)}<button class="avance" id="progres" aria-label="Où tu en es : ${pr.appris} % du programme appris. Voir le détail"><span>${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${pr.appris} % du programme</span>${I.va}${jauge2(pr)}</button>
-  ${corps(n => X.eclat(E, n, j))}<button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="deux-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button></div></section>`);
+  <div class="salle">${corps(n => X.eclat(E, n, j))}<canvas class="fonte" aria-hidden="true"></canvas></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="deux-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button></div></section>`);
   surClic("#progres", ecranProgres); surClic("#fiches", () => ecranFiches()); surClic("#zones", ecranReviser); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie());
+  // le bonhomme : une case de pixel art = un nombre entier de points de l'écran, sinon il est flou
+  const f = $(".fonte"), dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(Math.min(2.5, f.parentNode.clientHeight / 150) * dpr)) / dpr; f.style.width = FONTE.L * u + "px"; f.style.height = FONTE.H * u + "px"; f.style.bottom = -u + "px"; FONTE.joue(f, () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170));
 }
 
 /* ---------- Où tu en es ---------- */
@@ -482,5 +533,10 @@ const hauteur = () => { const v = window.visualViewport; document.documentElemen
 window.visualViewport?.addEventListener("resize", hauteur);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#chemin")) accueil(); });   // nouveau jour : la ligne se met à jour
 if (E.testEnCours) suiteTest(); else if (!E.test) ecranDepart(); else accueil();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});   // hors ligne : marche seulement en https (ou sur le Mac lui-même)
+if ("serviceWorker" in navigator) {   // hors ligne : marche seulement en https (ou sur le Mac lui-même)
+  const sw = navigator.serviceWorker, dejaLa = !!sw.controller;
+  sw.addEventListener("controllerchange", () => { if (!dejaLa) return; neuve = true; if ($("#chemin")) accueil(); });
+  sw.addEventListener("message", e => e.ports[0]?.postMessage("ok"));
+  sw.register("sw.js", { updateViaCache: "none" }).then(r => document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});   // à chaque retour dans l'appli : une version plus récente ?
+}
 navigator.storage?.persist?.().catch(() => {});   // demande au téléphone de ne pas effacer les progrès
