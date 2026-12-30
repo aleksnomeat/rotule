@@ -116,6 +116,9 @@ const TYPES = {
   quoi: { pour: ["act", "sec"], bassin: (f, v) => ({ faux: codesProches(f.code).filter(c => fait(f.n, c, v) === "non"), min: 3 }),
     pose: (f, b, r) => { const inv = contraire(f.code), z = f.code.split(".")[0]; const fx = prendre(b.faux, 3, c => (c === inv ? 6 : 0) + (c.split(".")[0] === z ? 3 : 0), r);
       return { q: `${M[f.n].nom} : ${M[f.n].pl ? "ils font" : "il fait"} quoi ?`, dessin: { vue: vuesDe(f.n)[0].id, mode: "montre", n: f.n }, ...choixDe([f.code, ...fx].map(c => ({ v: c, x: nomMvt(c), plan: planDe(c) })), f.code, r), sem: { g: "mvt", n: f.n } }; } },
+  // Déduis : avant la fiche, trouver le mouvement à partir du trajet. Posée seulement par une leçon, jamais au hasard.
+  deduis: { pour: ["act"], seul: true, bassin: (f, v) => PLANS.includes(planDe(f.code)) ? TYPES.quoi.bassin(f, v) : null,
+    pose: (f, b, r, v) => { const q = TYPES.quoi.pose(f, b, r); return { ...q, q: `D'après ${M[f.n].pl ? "leur" : "son"} trajet, ${M[f.n].pl ? "ils font" : "il fait"} quoi ?`, trace: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)] }; } },
   qui: { pour: ["act", "sec"], bassin: (f, v) => ({ faux: voisins(f.n).filter(k => fait(k, f.code, v) === "non"), min: 3 }),
     pose: (f, b, r) => ({ q: "Quel muscle fait ça ?", carte: { x: nomMvt(f.code), plan: planDe(f.code) }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "fait", code: f.code } }) },
   vf: { pour: ["act", "sec"], bassin: (f, v) => { const inv = contraire(f.code); const faux = inv && fait(f.n, inv, v) === "non" ? [inv] : codesProches(f.code).filter(c => fait(f.n, c, v) === "non" && c.split(".")[0] === f.code.split(".")[0]); return faux.length ? { faux, min: 1 } : null; },
@@ -164,7 +167,7 @@ function choixMots(f, b, r, champ) { return choixDe([{ c: f.c, i: f.i }, ...pren
 const choixDe = (l, bon, r) => ({ choix: melange(l, r), bon });
 const choixNoms = (n, l, r) => choixDe([n, ...l].map(k => ({ v: k, x: M[k].nom })), n, r);
 
-const typesPour = (f, palier = 1) => Object.keys(TYPES).filter(t => TYPES[t].pour.includes(f.k) && (TYPES[t].palier || 1) <= palier);
+const typesPour = (f, palier = 1) => Object.keys(TYPES).filter(t => !TYPES[t].seul && TYPES[t].pour.includes(f.k) && (TYPES[t].palier || 1) <= palier);
 function poser(id, { r = Math.random, version = "cours", palier = 1, sauf = [], type } = {}) {
   const f = FAITS[id]; let l = type ? [type] : melange(typesPour(f, palier), r);
   l = [...l.filter(t => !sauf.includes(t)), ...l.filter(t => sauf.includes(t))];
@@ -184,7 +187,7 @@ function pourquoi(q, rep) {
   const dit = n => { const a = principale(n); return a ? `${maj(leMuscle(n))}, ${M[n].pl ? "eux" : "lui"}, ${faitPhrase(n, a.c[0])}.` : ""; };
   switch (q.sem.g) {
     case "muscle": { const a = principale(f.n); t = a ? `${maj(leMuscle(f.n))} ${faitPhrase(f.n, a.c[0])}.` : `${M[f.n].nom} : ${min1(M[f.n].act[0].t)}.`; if (faux && a && M[rep]) t = `C'était ${leMuscle(f.n)}. Toi, tu as pris ${leMuscle(rep)}.`; break; }
-    case "mvt": case "fait": t = `${maj(leMuscle(f.n))} ${faitPhrase(f.n, f.code)}, ${enPlan(planDe(f.code))}.`; if (faux && q.sem.g === "fait" && M[rep]) t += " " + dit(rep); break;
+    case "mvt": case "fait": if (q.t === "deduis") { t = `La terminaison se rapproche de l'insertion. Du coup, ${leMuscle(f.n)} ${faitPhrase(f.n, f.code)}, ${enPlan(planDe(f.code))}.`; break; } t = `${maj(leMuscle(f.n))} ${faitPhrase(f.n, f.code)}, ${enPlan(planDe(f.code))}.`; if (faux && q.sem.g === "fait" && M[rep]) t += " " + dit(rep); break;
     case "vf": t = fait(f.n, q.sem.code, v) === "oui" ? `Oui : ${leMuscle(f.n)} ${faitPhrase(f.n, q.sem.code)}, ${enPlan(planDe(q.sem.code))}.` : `Non : ${leMuscle(f.n)} ${faitPhrase(f.n, f.code)}.`; break;
     case "intrus": t = `${dit(q.bon)} Les trois autres${quiFont(f.code)}.`.trim(); break;
     case "planMvt": t = `${nomMvt(f.code)} : ${enPlan(planDe(f.code))}.`; break;
@@ -218,9 +221,9 @@ function nomJuste(n, saisie) {
 }
 
 /* ---------- Les révisions ---------- */
-const ECARTS = [1, 3, 7, 14], ECART_APRES = 30, MAX_REVISIONS = 40, FENETRE = 10;
+const ECARTS = [1, 3, 7, 14], ECARTS_LONGS = [30, 60, 120, 240], MAX_REVISIONS = 40, FENETRE = 10;
 const plafond = reste => reste > 0 ? Math.max(1, Math.floor(reste / 4)) : Infinity;
-function ecart(etape, reste) { const l = reste > 0 ? ECARTS : [...ECARTS, ECART_APRES]; return Math.min(l[Math.min(etape, l.length) - 1], plafond(reste)); }
+function ecart(etape, reste) { const l = reste > 0 ? ECARTS : [...ECARTS, ...ECARTS_LONGS]; return Math.min(l[Math.min(etape, l.length) - 1], plafond(reste)); }
 /* r = { e: réussites d'affilée, du: jour prévu, vu: dernier jour, ok, ko, rate: dernier jour raté } */
 function noter(r, juste, jour, reste) {
   r = r ? { ...r } : { e: 0, ok: 0, ko: 0 };
@@ -230,7 +233,7 @@ function noter(r, juste, jour, reste) {
     r.ok++;
     if (r.rate === jour) r.du = jour + 1;                         // raté aujourd'hui : on revoit demain, quoi qu'il arrive
     else if (neuf || (r.e === 0 && !deja)) { r.e = 1; r.du = jour + 1; }
-    else if (!deja) { if (r.du <= jour) r.e = Math.min(r.e + 1, ECARTS.length + 1); r.du = jour + ecart(r.e, reste); }
+    else if (!deja) { if (r.du <= jour) r.e = Math.max(r.e, Math.min(r.e + 1, ECARTS.length + (reste > 0 ? 0 : ECARTS_LONGS.length))); r.du = jour + ecart(r.e, reste); }
   }
   r.vu = jour; return r;
 }
@@ -321,7 +324,7 @@ function objectif(e, jour) {
 const musclesSus = e => { const l = D.muscles.filter(m => m.e || (e.programme || []).includes(m.n)); return [l.filter(m => e.cartes[`m${m.n}.1`]).length, l.length]; };
 
 /* Couleur d'un muscle sur le corps : 0 = gris, 1 = pleine couleur. Pâlit quand la révision est en retard. */
-function eclatFait(r, jour) { if (!r || !r.e) return 0; const base = [0, .5, .8, 1, 1, 1][r.e], retard = jour - r.du; return retard <= 1 ? base : base * Math.max(.3, 1 - (retard - 1) / 14); }
+function eclatFait(r, jour) { if (!r || !r.e) return 0; const base = [0, .5, .8][r.e] ?? 1, retard = jour - r.du; return retard <= 1 ? base : base * Math.max(.3, 1 - (retard - 1) / 14); }
 const eclat = (e, n, jour) => { const l = [...CARTES[`m${n}.1`].faits, ...CARTES[`m${n}.2`].faits]; const x = l.reduce((s, f) => s + eclatFait(e.faits[f], jour), 0) / l.length; return x ? .3 + .7 * x : 0; };
 const regionFinie = (e, r) => etapes(e, { ouvertes: [r] }).filter(x => x.r === r && x.p < 3).every(x => !aFaire(e, x).length && (!x.quiz || (e.quiz[x.id] || {}).ok));
 
@@ -348,11 +351,34 @@ function anciens(e, jour, n, sauf, r, region) {
 }
 // Écrire le nom : seulement quand le palier 2 du muscle a été vu
 const palierVu = (e, id, p = 3) => FAITS[id].k === "nom" && !e.cartes[`m${FAITS[id].n}.2`] ? 1 : p;
-function composer(e, quoi, jour, r = Math.random) {
+/* Cherche d'abord : à partir de la 2e fois qu'on voit un fait, les choix restent cachés le temps de chercher de tête.
+   Pas pour l'examen blanc ni quand les choix font partie de la question (vrai ou faux, intrus, plans). */
+const A_CACHER = ["quiest", "quoi", "qui", "ou", "trajet", "osQuoi", "osDit", "osSur", "motDef", "defMot", "exoQui"];
+function cacher(e, s) {
+  if (["examen", "saut"].includes(s.type)) return s; const vus = new Set();
+  for (const it of s.items) { if (it.t !== "q") continue; const f = it.q.f; if (!it.avant && !it.devine && A_CACHER.includes(it.q.t) && (vus.has(f) || e.faits[f]?.vu !== undefined)) it.cache = true; if (!it.devine && !it.avant) vus.add(f); }
+  return s;
+}
+/* Vide ton sac : écrire de tête tous les muscles déjà appris d'une région. Au quiz de la région, puis une fois par semaine avec les révisions. */
+const MIN_SAC = 3, appris = (e, reg) => D.muscles.filter(m => m.r === reg && e.cartes[`m${m.n}.1`]).map(m => m.n);
+function sacDu(e, jour, regs) { return regs.filter(g => g !== "unite0" && appris(e, g).length >= MIN_SAC && jour - ((e.sacs || {})[g] ?? -Infinity) >= 7).sort((a, b) => ((e.sacs || {})[a] ?? -1) - ((e.sacs || {})[b] ?? -1))[0]; }
+const sac = (e, reg) => ({ t: "sac", r: reg, liste: appris(e, reg), mots: [] });
+// ce nom, c'est quel muscle de la région ? null si aucun
+function trouveMuscle(reg, saisie) { return D.muscles.filter(m => m.r === reg).map(m => m.n).find(n => nomJuste(n, saisie)) ?? null; }
+/* Fin du sac : 5 points par nom. Un muscle oublié revient en révision dès demain. */
+function finirSac(e, s, it, jour) {
+  it.vue = 1; (e.sacs = e.sacs || {})[it.r] = jour; const gain = 5 * it.mots.filter(n => it.liste.includes(n)).length; s.points += gain; e.points += gain;
+  const oublies = it.liste.filter(n => !it.mots.includes(n)); for (const n of oublies) { const x = e.faits[`m${n}.nom`]; if (x && x.vu !== undefined) x.du = Math.min(x.du, jour + 1); }
+  return { gain, oublies };
+}
+/* Fais-le : le geste avec son corps, puis toucher le muscle. Pas le cou (on ne force pas dessus) ni le plancher pelvien. */
+const gestePossible = f => f.k === "act" && f.n !== 16 && !f.code.startsWith("cou.") && planDe(f.code) !== "Soutien" && vuesDe(f.n).some(v => v.m.length >= 2);
+function composer(e, quoi, jour, r = Math.random) { return cacher(e, composer_(e, quoi, jour, r)); }
+function composer_(e, quoi, jour, r) {
   const version = e.reglages.version, base = { type: quoi.type, jour, i: 0, justes: 0, total: 0, points: 0, reprises: {}, notes: {}, avant: null };
   const P = (id, o = {}) => poser(id, { r, version, ...o, palier: palierVu(e, id, o.palier || 2) });
   const Q = (q, o = {}) => ({ t: "q", q, ...o });
-  if (quoi.type === "revisions") return { ...base, titre: "Révisions", items: etale(quoi.faits.map(id => P(id, { palier: 3 })).filter(Boolean)).map(q => Q(q, { rev: true })) };
+  if (quoi.type === "revisions") { const g = sacDu(e, jour, uniq(quoi.faits.map(id => FAITS[id].r))); return { ...base, titre: "Révisions", items: [...etale(quoi.faits.map(id => P(id, { palier: 3 })).filter(Boolean)).map(q => Q(q, { rev: true })), ...(g ? [sac(e, g)] : [])] }; }
   if (quoi.type === "saut") {   // chaque fait à apprendre une fois, 15 questions au plus, 8 au moins
     const tous = melange(aFaire(e, quoi.etape).flatMap(c => c.faits), r), n = Math.min(TAILLE_QUIZ, Math.max(8, tous.length)), vus = {}, qs = [];
     for (let i = 0; i < n; i++) { const id = tous[i % tous.length], q = P(id, { sauf: vus[id] || [], palier: Math.max(1, quoi.etape.p) }); if (q) { (vus[id] = vus[id] || []).push(q.t); qs.push(q); } }
@@ -363,7 +389,7 @@ function composer(e, quoi, jour, r = Math.random) {
   if (quoi.type === "quiz") {
     const tous = quoi.etape.cartes.flatMap(c => c.faits), f = []; while (f.length < TAILLE_QUIZ) f.push(...melange(tous, r)); const vus = {};
     const qs = f.slice(0, TAILLE_QUIZ).map(id => { const q = P(id, { sauf: vus[id] || [], palier: quoi.etape.p }); (vus[id] = vus[id] || []).push(q.t); return q; });
-    return { ...base, etape: quoi.etape.id, titre: `Quiz ${NOM_REGION[quoi.etape.r].toLowerCase()}`, sansReprise: true, items: etale(melange(qs, r)).map(q => Q(q)) };
+    return { ...base, etape: quoi.etape.id, titre: `Quiz ${NOM_REGION[quoi.etape.r].toLowerCase()}`, sansReprise: true, items: [...(appris(e, quoi.etape.r).length >= MIN_SAC ? [sac(e, quoi.etape.r)] : []), ...etale(melange(qs, r)).map(q => Q(q))] };
   }
   if (quoi.type === "rattrapage") {
     const cartes = uniq(quoi.faits.map(f => Object.values(CARTES).find(c => c.faits.includes(f)))), items = [], second = [];
@@ -375,11 +401,14 @@ function composer(e, quoi, jour, r = Math.random) {
   const vieux = anciens(e, jour, 5, neufs, r, quoi.etape.r); let echauffe = null;
   if (vieux.length) echauffe = Q(P(vieux.shift()), { chauffe: true });
   else { const su = (e.test?.justes || []).filter(f => FAITS[f] && !neufs.includes(f) && [quoi.etape.r, "unite0"].includes(FAITS[f].r)); echauffe = su.length ? Q(P(un(su, r)), { chauffe: true, blanc: true }) : Q(P(cartes[0].faits[0], { palier: pal }), { chauffe: true, blanc: true, avant: true }); }
-  if (echauffe.q) items.push(echauffe);
+  const devine = {}; for (const c of cartes) if (c.t === "muscle") for (const f of c.faits) { if (FAITS[f].k !== "act") continue; const q = P(f, { type: "deduis" }); if (q) { devine[c.id] = Q(q, { blanc: true, devine: true }); break; } }
+  if (echauffe.q && !(echauffe.avant && devine[cartes[0].id])) items.push(echauffe);
   const types = {};
   const pose1 = f => { const q = P(f, { palier: pal, sauf: types[f] || [] }); if (q) (types[f] = types[f] || []).push(q.t); return q; };
   const vues = new Set();   // un muscle neuf au palier 3 a deux cartes : une seule fiche à l'écran
-  for (const c of cartes) { if (!c.n || !vues.has(c.n)) items.push({ t: "fiche", c: c.id }); vues.add(c.n); const q = pose1(c.faits[0]); if (q) items.push(Q(q)); suite.push(...c.faits.slice(1)); }
+  for (const c of cartes) { if (devine[c.id]) items.push(devine[c.id]); if (!c.n || !vues.has(c.n)) items.push({ t: "fiche", c: c.id }); vues.add(c.n); const q = pose1(c.faits[0]); if (q) items.push(Q(q)); suite.push(...c.faits.slice(1)); }
+  const gestes = uniq(cartes.filter(c => c.n).map(c => c.n)).map(n => CARTES[`m${n}.1`].faits.map(f => FAITS[f]).find(gestePossible)).filter(Boolean);
+  if (gestes.length) { const g = un(gestes, r), q = poser(`m${g.n}.nom`, { r, version, type: "touche" }); if (q) items.push({ t: "geste", f: g.id }, Q(q)); }
   let mix = suite.map(pose1).filter(Boolean); const cible = Math.min(12, Math.max(8, mix.length + 3));
   for (const f of vieux.slice(0, Math.max(0, Math.min(4, 12 - mix.length)))) { const q = P(f); if (q) mix.push(q); }
   const encore = melange(neufs, r); let k = 0; while (mix.length < cible && k < 30) { const q = pose1(encore[k++ % encore.length]); if (q) mix.push(q); }
@@ -407,9 +436,9 @@ function repondre(e, s, juste, jour, r = Math.random) {
     if (it.rev && !it.reprise) { const j = e.jours[jour] = e.jours[jour] || {}; j.revisions = (j.revisions || 0) + 1; }
   }
   const gain = juste ? (it.reprise ? 5 : 10) : 0; s.points += gain; e.points += gain;
-  if (!it.reprise) { s.total++; if (juste) s.justes++; }
+  if (!it.reprise && !it.devine) { s.total++; if (juste) s.justes++; }
   it.juste = juste;
-  if (!juste && !s.sansReprise && !it.blanc) { const n = s.reprises[id] = (s.reprises[id] || 0) + 1; if (n <= 3) { const q = poser(id, { r, version: e.reglages.version, palier: palierVu(e, id), sauf: [it.q.t] }); const place = Math.min(s.items.length, s.i + 4); s.items.splice(place, 0, { t: "q", q, reprise: true, rev: it.rev }); } }
+  if (!juste && !s.sansReprise && !it.blanc) { const n = s.reprises[id] = (s.reprises[id] || 0) + 1; if (n <= 3) { const q = poser(id, { r, version: e.reglages.version, palier: palierVu(e, id), sauf: [it.q.t] }); const place = Math.min(s.items.length, s.i + 4); s.items.splice(place, 0, { t: "q", q, reprise: true, rev: it.rev, cache: A_CACHER.includes(q.t) }); } }
   return gain;
 }
 /* Fin de séance : cartes apprises, quiz validé ou non, série de jours */
@@ -496,8 +525,8 @@ function testAppliquer(e, t, jour) {
   return b;
 }
 
-const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "cours", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {} });
+const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "cours", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {} });
 function etatValide(x) { return !!x && x.v === 1 && ["reglages", "faits", "cartes", "quiz", "jours", "serie"].every(k => x[k] && typeof x[k] === "object") && /^\d{4}-\d\d-\d\d$/.test(x.reglages.examen) && ["cours", "livres"].includes(x.reglages.version); }
 
-racine.Moteur = { D, M, OS, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1 };
+racine.Moteur = { D, M, OS, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu };
 })(typeof window !== "undefined" ? window : globalThis);

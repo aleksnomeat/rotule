@@ -94,6 +94,17 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .relie h2{font-size:14.5px;color:var(--gris);font-weight:650}
 .num{position:absolute;top:-8px;right:-6px;width:26px;height:26px;border-radius:50%;background:var(--violet);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center}
 
+/* cherche d'abord : les choix gardent leur place, cachés */
+.reponses{position:relative}
+.cachees .rep{visibility:hidden}
+.cherche{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center;color:var(--gris);font-size:16px}
+.cherche .lien{margin:0}
+.trace{flex:none;font-size:15px;line-height:1.3;padding-bottom:10px;text-align:center;text-wrap:balance} .trace b{color:var(--violet)}
+.geste-dit{flex:none;padding:12px} .geste-dit .plan{margin-top:6px}
+.pas{flex:none;margin:10px 0;padding-left:26px;display:grid;gap:4px;font-size:16px;line-height:1.3}
+.sac .image{flex:1 1 0;min-height:0;display:flex;overflow:hidden} .sac .image .corps{flex:1;min-width:0;min-height:0}
+.compte,.oublies{flex:none;font-size:15px;line-height:1.35;padding:6px 0} .compte b{color:var(--violet)} .oublies b{color:var(--faux)}
+
 /* correction */
 .verdict{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;animation:monte .18s ease-out;display:grid;gap:10px;z-index:5}
 .verdict.ok{background:var(--juste-fond)} .verdict.ko{background:var(--faux-fond)}
@@ -144,7 +155,7 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 @media (max-height:700px){.rep{min-height:48px;padding:6px 12px}.reponses{gap:7px}.question{font-size:20px}.bulle{padding:14px;font-size:19px}h1{font-size:24px}.relie .rep{min-height:80px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* Genou en 3D */
+/* Corps en 3D */
 .modele{position:relative;overflow:hidden}
 .toile{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
 .aide{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;padding:4px 12px;border-radius:99px;background:rgba(245,244,238,.88);font-size:13px;white-space:nowrap;color:var(--ardoise,#1E2024);pointer-events:none}
