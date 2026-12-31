@@ -2,8 +2,8 @@
    Chargé avant app.js : ce qui vient d'app.js (E, $, montre, dessin, son…) ne sert qu'au moment de jouer. */
 "use strict";
 const SON_FAUX = [[208, 0], [156, .13]], SON_TIC = [[440, 0]], SON_TOP = [[880, 0]], GAMME = [0, 0, 0, 2, 4, 5, 7, 9, 11, 12];
-/* Le son d'une bonne réponse monte d'une note à chaque bonne réponse d'affilée. */
-const sonJuste = n => SON_OK.map(([f, t]) => [f * 2 ** (GAMME[Math.min(n || 0, GAMME.length - 1)] / 12), t]);
+/* Le son d'une bonne réponse monte d'une note à chaque bonne réponse d'affilée. Toutes les 5, une note de plus. */
+const sonJuste = n => (n && n % 5 === 0 ? [...SON_OK, [1320, .18]] : SON_OK).map(([f, t]) => [f * 2 ** (GAMME[Math.min(n || 0, GAMME.length - 1)] / 12), t]);
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`, calme = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const enTete = (titre, droite = '<span class="rond"></span>') => `<div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">${titre}</span>${droite}</div>`;
 const vueDe = n => D.vues.find(v => v.m.includes(n)).id;

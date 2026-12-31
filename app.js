@@ -215,6 +215,8 @@ const FONTE = (() => {
   const FILM = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 300], ["monte", 130], ["epaule", 260], ["souffle", 260], ["epaule", 200], ["flechit", 150], ["pousse", 80], ["fente", 320], ["haut", 130], ["haut", 160, { d: 1 }], ["haut", 160], ["haut", 160, { d: 1 }], ["haut", 520, { eclat: 1 }], ["lache", 70], ["leve", 60, { y: 30 }], ["leve", 90, { y: 39, boum: 2 }], ["leve", 90, { y: 36, boum: 1 }], ["leve", 260, { y: 39 }], ["debout", 500]];
   /* Quiz raté : il lutte en bas, puis lâche la barre. */
   const RATE = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 420], ["recoit", 110, { d: 1 }], ["recoit", 110], ["recoit", 110, { d: 1 }], ["recoit", 260], ["genou", 70, { y: 33 }], ["pret", 90, { boum: 2 }], ["pret", 90, { y: 36, boum: 1 }], ["pret", 300], ["debout", 1500, { vis: "souffle" }]];
+  /* 5 bonnes réponses d'affilée : un seul jeté, et il tient la barre en haut. */
+  const EXPLOIT = [["epaule", 160], ["flechit", 140], ["pousse", 80], ["fente", 200], ["haut", 130], ["haut", 120, { d: 1 }], ["haut", 120], ["haut", 0, { eclat: 1 }]];
   let g; const met = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || y >= H || x > 23) return; g[y * L + 24 + x] = c; g[y * L + 23 - x] = c; };
   const rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) met(x + i, y + j, c); };
   const membre = ([x0, y0], [x1, y1], c, l = 3) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) rect(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n) - (l > 2 ? 1 : 0), l, l > 2 ? 3 : 2, c); };
@@ -242,11 +244,11 @@ const FONTE = (() => {
     return { px: sortie, d: o.d || 0 };
   }
   const rvb = Object.fromEntries(Object.entries(C).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]));
-  const images = {}; const prepare = (kg = 20, film = FILM) => images[kg + (film === RATE ? "r" : "")] ||= film.map(([n, , p]) => { const { px, d } = image(n, p, kg), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
-  /* Lance le film dans une toile. Il s'arrête tout seul quand la toile quitte l'écran. */
-  function joue(k, { choc, kg, rate } = {}) {
-    k.width = L; k.height = H; const film = rate ? RATE : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[rate ? 14 : 17], 0, 0);
-    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); const t = film[i][1]; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
+  const images = {}; const prepare = (kg = 20, film = FILM) => images[kg + (film === RATE ? "r" : film === EXPLOIT ? "e" : "")] ||= film.map(([n, , p]) => { const { px, d } = image(n, p, kg), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
+  /* Lance le film dans une toile. Il s'arrête tout seul quand la toile quitte l'écran. exploit : joué une fois, la dernière image reste. */
+  function joue(k, { choc, kg, rate, exploit } = {}) {
+    k.width = L; k.height = H; const film = exploit ? EXPLOIT : rate ? RATE : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[exploit ? film.length - 1 : rate ? 14 : 17], 0, 0);
+    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); const t = film[i][1]; if (!t) return; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
   }
   /* Une case de pixel art = un nombre entier de points de l'écran, sinon il est flou. large : la place, en cases par rapport à la hauteur donnée. */
   function taille(k, haut) { const dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(haut / H * dpr)) / dpr; k.style.width = L * u + "px"; k.style.height = H * u + "px"; return u; }
@@ -258,6 +260,7 @@ function annonce() {
   if (E.correction) return `La correction de ton examen blanc`;
   if (E.seance) return `On reprend où tu en étais : ${E.seance.titre.toLowerCase()}`;
   const s = X.suivant(E, auj()); if (!s) return "";
+  if (s.entre) return `${s.faits.length} révisions, puis la suite`;
   if (s.type === "revisions") return `${s.faits.length} révision${s.faits.length > 1 ? "s" : ""} du jour`;
   if (s.type === "examen") return "Examen blanc : 30 questions, corrigé à la fin";
   if (s.type === "libre") return s.faibles ? "On commence par tes points faibles" : "Tu as tout fait. On revoit tes points faibles";
@@ -466,8 +469,9 @@ function suite() {
   if (it.t === "fiche") return ecranFiche(X.CARTES[it.c], { ...o, suite: () => { it.vue = 1; garde(); suite(); } });
   if (it.t === "sac") return ecranSac(it, o);
   if (it.t === "geste") return ecranGeste(X.FAITS[it.f], { ...o, suite: () => { it.vue = 1; garde(); suite(); } });
-  const mot = s.secret ? `Examen blanc · ${s.i + 1} sur ${s.items.length}` : it.devine ? "Avant d'apprendre : essaie de deviner" : it.avant ? "Avant d'apprendre : à ton avis ?" : it.chauffe ? "Échauffement" : it.reprise ? "On retente" : s.type === "quiz" ? motBoss(s) : it.niv && !s.i ? "Plus tu retiens, plus c'est dur" : "", compte = !s.secret && !it.avant && !it.devine;
-  ecranQuestion(it.q, { ...o, mot, passer: !!it.q.ecrire || !!it.avant || !!it.devine, cache: !!it.cache, niv: it.niv, devine: !!it.devine, secret: s.secret, combo: s.serie || 0, rendu: (ok, rep) => { if (s.secret) it.rep = rep; X.repondre(E, s, ok, auj()); const n = compte ? Jeu.combo(E, s, ok) : 0; garde(); return n; }, suite });
+  let force = 0; const su = () => (E.faits[it.q.f] || {}).e || 0, mot = s.secret ? `Examen blanc · ${s.i + 1} sur ${s.items.length}` : it.devine ? "Avant d'apprendre : essaie de deviner" : it.avant ? "Avant d'apprendre : à ton avis ?" : it.chauffe ? "Échauffement" : it.reprise ? "On retente" : s.type === "quiz" ? motBoss(s) : it.niv && !s.i ? "Plus tu retiens, plus c'est dur" : "", compte = !s.secret && !it.avant && !it.devine;
+  ecranQuestion(it.q, { ...o, mot, passer: !!it.q.ecrire || !!it.avant || !!it.devine, cache: !!it.cache, niv: it.niv, devine: !!it.devine, secret: s.secret, combo: s.serie || 0, rendu: (ok, rep) => { if (s.secret) it.rep = rep; force = su(); X.repondre(E, s, ok, auj()); const n = compte ? Jeu.combo(E, s, ok) : 0; garde(); return n; },
+    apres: () => ({ fait: (s.i + 1) / s.items.length, quand: X.revient(E, s, it, auj()), retenu: !it.blanc && force < X.RETENU && su() >= X.RETENU, monte: it.niv ? X.niveauDe(E, it.q.f) : 0 }), suite });
 }
 /* Le quiz qui ouvre la suite : combien il en faut, et où on en est. */
 const motBoss = s => { const n = s.items.filter(i => i.t === "q" && !i.reprise && !i.devine).length, faut = X.faut(E, { total: n }), k = faut - s.justes; return !s.i ? `Le boss : ${faut} justes sur ${n} pour passer` : k <= 0 ? "Le boss est battu. Finis en beauté" : k > n - s.total ? "Le boss résiste. Finis pour voir quoi revoir" : `Le boss : encore ${k} juste${k > 1 ? "s" : ""}`; };
@@ -478,6 +482,15 @@ function correction() {
 }
 const barre = o => o.haut ?? `<div class="barre">${o.quitter ? `<button class="rond" id="quit" aria-label="Quitter, je reprendrai ici">${I.x}</button>` : '<span style="width:12px"></span>'}<div class="jauge${o.combo > 4 ? " chaude" : ""}" role="progressbar" aria-valuenow="${Math.round(o.fait * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(3, o.fait * 100)}%"></i></div>${o.combo > 2 ? `<b class="combo" aria-label="${o.combo} justes d'affilée">×${o.combo}</b>` : ""}${o.niv ? `<span class="niveau" role="img" aria-label="Difficulté ${o.niv} sur ${X.NIVEAUX}">${[...Array(X.NIVEAUX)].map((_, i) => `<i${i < o.niv ? ' class="on"' : ""}></i>`).join("")}</span>` : ""}</div>`;
 
+/* Bonne réponse : la jauge avance tout de suite, le compteur d'affilée monte, et un point s'allume si la question sera plus dure la prochaine fois. */
+function pousseJauge({ fait, monte }, n) {
+  const j = $(".barre .jauge"); if (!j) return; j.firstElementChild.style.width = Math.max(3, fait * 100) + "%"; j.setAttribute("aria-valuenow", Math.round(fait * 100));
+  if (n > 2) { $(".barre .combo")?.remove(); j.insertAdjacentHTML("afterend", `<b class="combo" aria-label="${n} justes d'affilée">×${n}</b>`); j.classList.toggle("chaude", n > 4); }
+  document.querySelectorAll(".barre .niveau i").forEach((x, i) => { if (i < monte && !x.classList.contains("on")) x.className = "on plus1"; });
+}
+/* Quand la question revient, en clair. Passé un mois, on compte en mois. */
+const quandRevient = n => n === 0 ? "On la refait juste après" : n ? `<span>Rappel </span>${n < 28 ? dansJours(n) : `dans ${Math.round(n / 30) || 1} mois`}` : "";
+const BRAVO = ["Juste", "Exact", "C'est ça", "Nickel", "Bien vu", "Propre"]; let bravo_ = 0; const bravo = () => BRAVO[bravo_ = (bravo_ + 1 + Math.floor(Math.random() * (BRAVO.length - 1))) % BRAVO.length];   // jamais deux fois le même mot de suite
 function ecranQuestion(q, o) {
   let fini = false, en3d = false; const touche = q.dessin?.mode === "touche";
   const image = q.dessin ? dessin(q.dessin) : "";
@@ -508,7 +521,7 @@ function ecranQuestion(q, o) {
     if (!q.relie && !touche) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.classList.add(c.v === q.bon ? "bonne" : c.v === rep ? "ratee" : "eteint"); });
     if (enImages) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.innerHTML = poseDur(c.im.pose, { pose: c.im.i, levier: true, aria: esc(c.x) }); });
     if (["dur", "durMoins"].includes(q.sem.g) && $(".scene")) $(".scene").innerHTML = poseDur(q.sem.du, { pose: X.DUR[q.sem.du].t[q.bon], levier: true });   // la bonne position en grand, avec son bras de levier
-    const n = o.rendu(ok, rep) || 0; if (ok) { son(sonJuste(n)); navigator.vibrate?.(12); } if (o.vite && ok) { const ici = $(".ecran"); return void setTimeout(() => { if (ici.isConnected) o.suite(); }, 430); } if (!o.muet) verdict(q, ok, rep, { ...o, combo: n }); if (["dur", "durMoins", "durLigne"].includes(q.sem.g)) degage();
+    const n = o.rendu(ok, rep) || 0, a = o.apres?.() || {}; if (ok && o.apres) pousseJauge(a, n); else if (!ok) { $(".barre .combo")?.remove(); $(".barre .chaude")?.classList.remove("chaude"); } if (ok) { son(sonJuste(n)); navigator.vibrate?.(12); } if (o.vite && ok) { const ici = $(".ecran"); return void setTimeout(() => { if (ici.isConnected) o.suite(); }, 430); } if (!o.muet) verdict(q, ok, rep, { ...o, ...a, combo: n }); if (["dur", "durMoins", "durLigne"].includes(q.sem.g)) degage();
   };
   surClic("#passe", () => fin(false));
   app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const c = q.choix[b.dataset.i]; fin(c.v === q.bon, c.v); });
@@ -537,9 +550,12 @@ function degage() { const s = $(".scene"), v = $(".verdict"); if (!s || !v) retu
 function verdict(q, ok, rep, o) {
   const p = X.pourquoi(q, ok ? q.bon : rep ?? "?"), bon = ok ? "" : X.bonneReponse(q), d = document.createElement("div"); d.className = `verdict ${ok ? "ok" : "ko"}`;
   const dite = o.revoir && !q.relie ? (rep === undefined || rep === null ? "Tu as passé" : `Ta réponse : ${q.multi ? rep.map(n => X.min1(q.choix.find(c => c.v === n).x)).join(", ") : q.ecrire ? rep : q.dessin?.mode === "touche" ? X.min1(X.M[rep].nom) : (q.choix.find(c => c.v === rep) || {}).x}`) : "";
-  d.innerHTML = `<h2>${ok ? I.ok + (o.combo > 2 ? `Juste · ${o.combo} d'affilée` : "Juste") : o.revoir ? "La bonne réponse" : o.devine ? "Bien essayé" : "Pas ça"}</h2>${dite ? `<p class="autre">${esc(dite)}</p>` : ""}${!ok && bon && q.sem.g !== "vf" ? `<p><b>${esc(bon)}</b></p>` : ""}${!ok && q.relie ? `<p>${q.relie.g.map(g => `<b>${esc(g.s)}</b> : ${esc(X.texteAttache(g.v, "ins", q.version))} → ${esc(X.texteAttache(g.v, "ter", q.version))}`).join("<br>")}</p>` : `<p>${esc(p.t)}</p>`}${p.autre ? `<p class="autre">${esc(p.autre)}</p>` : ""}<button class="gros" id="ok">Continuer</button>`;
+  const exploit = ok && o.combo > 0 && o.combo % 5 === 0, quand = quandRevient(o.quand);
+  d.innerHTML = `<h2>${ok ? I.ok + (o.retenu ? "Retenu" : exploit ? `${o.combo} d'affilée` : bravo()) : o.revoir ? "La bonne réponse" : o.devine ? "Bien essayé" : "Pas ça"}${quand ? `<small class="quand${o.quand >= 7 ? " loin" : ""}">${quand}</small>` : ""}</h2>${dite ? `<p class="autre">${esc(dite)}</p>` : ""}${!ok && bon && q.sem.g !== "vf" ? `<p><b>${esc(bon)}</b></p>` : ""}${!ok && q.relie ? `<p>${q.relie.g.map(g => `<b>${esc(g.s)}</b> : ${esc(X.texteAttache(g.v, "ins", q.version))} → ${esc(X.texteAttache(g.v, "ter", q.version))}`).join("<br>")}</p>` : `<p>${esc(p.t)}</p>`}${p.autre ? `<p class="autre">${esc(p.autre)}</p>` : ""}<button class="gros" id="ok">Continuer</button>`;
   const rate = ok && !o.devine && !o.revoir ? (E.test?.rates || []).indexOf(q.f) : -1; if (rate >= 0) { E.test.rates.splice(rate, 1); garde(); d.querySelector("h2").insertAdjacentHTML("afterend", '<p class="appris">Raté au test, juste maintenant.</p>'); }   // la preuve qu'il a appris
-  app.append(d); neLe = performance.now(); surClic("#ok", o.suite); $("#ok").focus({ preventScroll: true });
+  if (exploit) { d.classList.add("cinq"); d.insertAdjacentHTML("afterbegin", '<canvas class="fonte exploit" aria-hidden="true"></canvas>'); }
+  app.append(d); if (exploit) { const k = $(".exploit"); if (d.offsetTop < 190) k.remove(); else { FONTE.taille(k, 94); FONTE.joue(k, { kg: Jeu.barre(E), exploit }); } }   // il monte sur le panneau, s'il y a la place
+  neLe = performance.now(); surClic("#ok", o.suite); $("#ok").focus({ preventScroll: true });
 }
 
 /* ---------- Les fiches ---------- */
@@ -616,11 +632,11 @@ function bilan() {
   const titre = s.type === "quiz" ? (rate ? "Le boss a tenu" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Boss battu") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "theme" ? "Bien joué" : s.type === "fiche" ? ({ frais: "Bien joué", tot: "Bon entraînement", relue: "Bien joué", reste: "Tu t'en souviens", acquise: "Fiche acquise", oublie: "Ça s'est effacé", relire: "Fiche à relire" })[b.suite] : s.type === "libre" ? "Bien joué" : "Leçon finie";
   const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os et les articulations" : `, palier ${etape.split(".")[1]}`}`;
   const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait ${b.faut} sur ${b.total}. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? (t => `${t.nom.replace(/ :.*/, "")} : tu en as vu ${t.sus} sur ${t.sur}.`)(X.themes(E, j).find(t => t.th === s.theme)) : s.type === "fiche" ? ({ frais: "C'est encore frais dans ta tête. Premier rappel demain.", tot: `Le prochain rappel, c'est ${dansJours(E.lues[s.fiche].du - j)}.`, relue: "Mais tu venais de la relire. On refait le rappel demain, sans relire.", reste: `Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}, sans relire.`, acquise: `Tu l'as retrouvée sur plusieurs jours, sans relire. Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}.`, oublie: "C'est normal d'oublier. Relis-la. Rappel demain.", relire: "Relis-la, puis réessaie." })[b.suite] : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
-  const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j);
+  const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j), apres = X.suivant(E, j), attend = apres?.entre ? apres.faits.length : 0;   // la journée est finie quand les rappels sont faits aussi
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}${s.mieux > 4 ? `<p class="petit affilee">${s.mieux} justes d'affilée${s.record ? ", ton record" : ""}</p>` : ""}
   ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && X.enPlus(X.FICHE[s.fiche].s) && X.FICHE[s.fiche].s !== "nerfs" ? `<div class="vide"></div>` : s.type === "quiz" ? `<div class="arene">${corps(n => X.eclat(E, n, j), zoom)}<canvas class="fonte pose" aria-hidden="true"></canvas></div>` : corps(n => X.eclat(E, n, j), zoom)}
-  <div class="gains"><div><span>Ta barre</span><b>${p.plus ? `<i class="gagne">+${Jeu.kg(p.plus)}</i> ` : ""}${Jeu.kg(p.kg)}</b></div>${p.cartes.length ? `<div><span>Cartes</span><b class="gagnees">${[4, 3, 2, 1].map(k => [k, p.cartes.filter(c => c.a === k).length]).filter(x => x[1]).map(([k, n]) => `<i class="medaille r${k}"></i>${n} ${Jeu.CARTES[k].toLowerCase()}`).join(" ")}</b></div>` : ""}<div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
+  <div class="gains"><div><span>Ta barre</span><b>${p.plus ? `<i class="gagne">+${Jeu.kg(p.plus)}</i> ` : ""}${Jeu.kg(p.kg)}</b></div>${p.cartes.length ? `<div><span>Cartes</span><b class="gagnees">${[4, 3, 2, 1].map(k => [k, p.cartes.filter(c => c.a === k).length]).filter(x => x[1]).map(([k, n]) => `<i class="medaille r${k}"></i>${n} ${Jeu.CARTES[k].toLowerCase()}`).join(" ")}</b></div>` : ""}<div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || s.entre || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites < obj ? `${faites} sur ${obj}` : attend ? `encore ${attend} révisions` : "fait"}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">${s.fiche ? "Retour aux fiches" : "J'arrête là pour l'instant"}</button></section>`);
   const k = $(".arene .fonte"); if (k) { FONTE.taille(k, Math.min(150, $(".arene").clientHeight)); FONTE.joue(k, { kg: p.kg, rate }); }   // le boss : il soulève ta barre, ou il la lâche
   const puis = f => { const fin = premiere ? () => { son(SON_FIN); ecranSerie(() => proposePoser(f)); } : f; return p.monte ? () => ecranBarre(fin) : fin; };   // un cap passé, puis la série si c'est la 1re séance du jour

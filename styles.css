@@ -147,6 +147,11 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .verdict h2{font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px}
 .ok h2{color:var(--juste)} .ko h2{color:var(--faux)}
 .verdict h2 svg{width:26px;height:26px;flex:none}
+/* quand la question revient : plus c'est loin, mieux tu la sais */
+.quand{margin-left:auto;flex:none;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap;color:var(--ardoise);background:var(--papier);border-radius:99px;padding:6px 11px;animation:saute .32s .1s ease-out backwards} .quand.loin{background:var(--violet);color:#fff}
+@media (max-width:340px){.cinq .quand span{display:none}}
+.exploit{position:absolute;right:14px;bottom:100%;margin-bottom:-4px;animation:arrive .22s ease-out,part .3s 2.6s ease-in forwards} @keyframes arrive{from{transform:translateY(60%)}} @keyframes part{to{opacity:0}}
+.niveau .plus1{animation:saute .4s ease-out}
 .verdict .autre{font-size:15px;color:var(--gris)}
 @keyframes monte{from{transform:translateY(40%);opacity:0}}
 .ok h2 svg{animation:saute .4s ease-out}
@@ -172,7 +177,7 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .score{font-size:58px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--violet);font-variant-numeric:tabular-nums}
 .gains{display:grid;gap:0;margin:12px 0;border-top:2px solid var(--trait);flex:none}
 .gains div{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:2px solid var(--trait)}
-.gains b{text-align:right;font-variant-numeric:tabular-nums}
+.gains b{text-align:right;font-variant-numeric:tabular-nums} @media (max-width:340px){.gains{font-size:16px} .gains div{gap:8px}}
 .bloc{padding:14px 0;border-bottom:2px solid var(--trait);display:grid;gap:9px}
 .bloc>b{font-size:17px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}

@@ -751,7 +751,7 @@ function composer_(e, quoi, jour, r) {
   const P = (id, o = {}) => poser(id, { r, version, ...o, palier: palierVu(e, id, o.palier || 2) });
   const Q = (q, o = {}) => ({ t: "q", q, ...o });
   const durs = (ids, o) => poserTous(e, ids, id => niveauDe(e, id), { r, version }).map(x => Q(x.q, { niv: x.niv, ...(typeof o === "function" ? o(x.q) : o) }));
-  if (quoi.type === "revisions") { const g = sacDu(e, jour, uniq(quoi.faits.map(id => FAITS[id].r))); return { ...base, titre: "Révisions", items: [...etaleItems(durs(quoi.faits, { rev: true })), ...(g ? [sac(e, g)] : [])] }; }
+  if (quoi.type === "revisions") { const g = sacDu(e, jour, uniq(quoi.faits.map(id => FAITS[id].r))); return { ...base, ...(quoi.entre ? { entre: true } : {}), titre: "Révisions", items: [...etaleItems(durs(quoi.faits, { rev: true })), ...(g ? [sac(e, g)] : [])] }; }
   if (quoi.type === "saut") {   // chaque fait à apprendre une fois, 15 questions au plus, 8 au moins
     const tous = melange(aFaire(e, quoi.etape).flatMap(c => c.faits), r), n = Math.min(TAILLE_QUIZ, Math.max(8, tous.length)), vus = {}, qs = [];
     for (let i = 0; i < n; i++) { const id = tous[i % tous.length], q = P(id, { sauf: vus[id] || [], palier: Math.max(1, quoi.etape.p) }); if (q) { (vus[id] = vus[id] || []).push(q.t); qs.push(q); } }
@@ -838,11 +838,22 @@ function plusMaintenant(e, jour, p) {
   const x = prochainPlus(e, actifs); if (!x || !p) return x;
   const zero = { ...e, cartes: {}, quiz: {} }, corps = e => seancesRestantes(e) + restePalier3(e); return restePlus(e, actifs) / restePlus(zero, actifs) > corps(e) / corps(zero) ? x : null;
 }
+/* Entre deux leçons du même jour, les rappels qui attendent encore passent d'abord : 25 au plus, et pas de séance pour moins de 5.
+   Sans ça, à 3 leçons par jour, J1 tombait 3 à 5 jours trop tard. La première leçon du jour, elle, n'attend jamais. */
+const ENTRE_DEUX = 25, ENTRE_MIN = 5;
+function rappelsEntreDeux(e, jour) { const j = e.jours[jour] || {}; if ((j.seances || 0) <= (j.entre || 0)) return []; const l = revisionsDues(e, jour, (j.revisions || 0) + ENTRE_DEUX); return l.length >= ENTRE_MIN ? l : []; }
+/* Quand cette question revient, juste après la réponse : 0 = dans cette séance, sinon le nombre de jours. null : rien de prévu, ou ça ne compte pas. */
+function revient(e, s, it, jour) {
+  if (s.secret || it.devine || it.avant) return null; const id = it.q.f, x = e.faits[id];
+  if (it.juste === false && s.items.some((i, k) => k > s.i && i.reprise && i.juste === undefined && i.q.f === id)) return 0;
+  return it.blanc || s.type === "fiche" || !x || !(x.du > jour) || !suivi(e, id) ? null : x.du - jour;
+}
 /* Ce que « Continuer » lance : les révisions, l'examen blanc de la semaine, puis le chemin, sinon les points faibles.
    Les 14 derniers jours, une fois les ★ vus, la journée commence par les points faibles. */
 function suivant(e, jour, opt) {
   const rev = revisionsDues(e, jour); if (rev.length) return { type: "revisions", faits: rev };
   if (examenDu(e, jour)) return { type: "examen" };
+  const attend = rappelsEntreDeux(e, jour); if (attend.length) return { type: "revisions", faits: attend, entre: true };
   const reste = resteJours(e, jour);
   if (reste > 0 && reste <= 14 && !(e.jours[jour] || {}).faibles && !seancesRestantes(e)) {
     const l = Object.entries(e.faits).filter(([id, x]) => duCorps(id) && x.ko && x.e < 3 && x.vu < jour).sort((a, b) => +estEtoile(e, FAITS[b[0]]) - +estEtoile(e, FAITS[a[0]]) || b[1].ko - a[1].ko || a[1].e - b[1].e).slice(0, 15).map(x => x[0]);
@@ -896,6 +907,7 @@ function finir(e, s, jour) {
     const c = s.items.filter(x => x.compte), ok = c.filter(x => x.juste).length; b.reussi = ok / c.length >= Math.min(SEUIL, seuil(e));
     e.quiz[s.etape] = b.reussi ? { ok: jour } : { rates: uniq(c.filter(x => !x.juste).map(x => x.q.f)) }; b.rates = c.length - ok; j.seances = (j.seances || 0) + 1;
   }
+  if (s.entre) j.entre = j.seances || 0;
   j.fini = (j.fini || 0) + 1; photo(e, jour); e.serie = serieApres(e.serie, jour); b.serie = e.serie.n; return b;
 }
 
@@ -995,5 +1007,5 @@ function photo(e, jour) { const t = part(e, programme(e, jour)); (e.histo = e.hi
 const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "livres", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {}, lues: {}, histo: {}, pause: null, plusTour: 0, barre: null, jeux: null });
 function etatValide(x) { return !!x && x.v === 1 && ["reglages", "faits", "cartes", "quiz", "jours", "serie"].every(k => x[k] && typeof x[k] === "object") && /^\d{4}-\d\d-\d\d$/.test(x.reglages.examen) && ["cours", "livres"].includes(x.reglages.version); }
 
-racine.Moteur = { DUR, CALCUL, enPlus, plusActifs, avecPlus, restePlus, prochainPlus, suivi, DURETES, durete, enBonus, demande, faitsPour, revMax, seuil, NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, METIER_DE, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testArret, testFait, debute, TEST, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu, sansAccent, nomsDe, melange, faut, MEMBRE, RETENU, faitsVus };
+racine.Moteur = { revient, ENTRE_DEUX, DUR, CALCUL, enPlus, plusActifs, avecPlus, restePlus, prochainPlus, suivi, DURETES, durete, enBonus, demande, faitsPour, revMax, seuil, NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, METIER_DE, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testArret, testFait, debute, TEST, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu, sansAccent, nomsDe, melange, faut, MEMBRE, RETENU, faitsVus };
 })(typeof window !== "undefined" ? window : globalThis);
