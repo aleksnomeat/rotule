@@ -1,7 +1,7 @@
 /* Rotule hors ligne : tous les fichiers sont gardés sur le téléphone, puis lus de là, réseau ou pas.
    VERSION est écrite par outils/hors_ligne.py. Une nouvelle version se télécharge en entier, puis prend la place tout de suite. */
-const VERSION = "b0fe3d7696";
-const FICHIERS = ["./", "styles.css", "donnees.js", "moteur.js", "corps3d.js", "trois.js", "gestes.js", "jeu.js", "ecrans-jeu.js", "app.js", "manifest.webmanifest", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
+const VERSION = "a06d7628fc";
+const FICHIERS = ["./", "styles.css", "donnees.js", "moteur.js", "corps3d.js", "taches3d.js", "trois.js", "gestes.js", "jeu.js", "ecrans-jeu.js", "visite.js", "app.js", "manifest.webmanifest", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
 const CACHE = "rotule-" + VERSION;
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => { e.waitUntil(self.clients.claim().then(() => caches.keys()).then(l => Promise.all(l.filter(k => k.startsWith("rotule-") && k !== CACHE).map(k => caches.delete(k)))).then(() => { reveille(); })); });

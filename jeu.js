@@ -45,7 +45,7 @@ const PREMIER = X.jourISO("2026-12-31"), GRAINE = 39435, ESSAIS = 8,   // la gra
   PLANS = ["Sagittal", "Frontal", "Transversal"];
 const NERFS = (() => { const o = {}; for (const x of D.nerfs.nerfs) for (const l of x.lots) for (const m of l.m) o[m] = { l: [x.id, ...(l.aussi || [])].filter((v, i, t) => t.indexOf(v) === i), nom: x.nom }; return o; })();
 const tronc = id => (X.NERF[id] || {}).de ? tronc(X.NERF[id].de) : id;   // la branche remonte à son grand nerf : tibial → sciatique
-const PROFIL = Object.fromEntries(D.muscles.map(m => [m.n, { r: m.r, art: [...new Set(m.act.flatMap(a => a.c).map(ART_DE))].sort(), flou: [...new Set(m.doute.map(ART_DE))], plans: PLANS.filter(p => m.act.some(a => a.c.length && (a.plan === p || a.plan === "3 plans"))), nerf: NERFS[m.n] || null, h: m.h }]));
+const PROFIL = Object.fromEntries(D.muscles.map(m => [m.n, { r: m.r, art: [...new Set(m.act.flatMap(a => a.c).map(ART_DE))].sort(), flou: [...new Set(m.doute.map(ART_DE))], plans: [...PLANS, "En biais"].filter(p => m.act.some(a => a.c.length && (a.plan === p || a.plan === "3 plans" && p !== "En biais"))), nerf: NERFS[m.n] || null, h: m.h }]));
 const TIRAGE = D.muscles.filter(m => m.e && NERFS[m.n] && PROFIL[m.n].art.length).map(m => m.n);
 const numero = jour => jour - PREMIER + 1;
 function mystereDu(jour) { const k = Math.max(0, numero(jour) - 1), n = TIRAGE.length; return X.melange(TIRAGE, X.alea(GRAINE + Math.floor(k / n)))[k % n]; }

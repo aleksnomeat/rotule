@@ -31,7 +31,7 @@ function son(notes) {
 const SON_OK = [[660, 0], [990, .09]], SON_FIN = [[523, 0], [659, .1], [784, .2], [1047, .3]];
 
 /* ---------- Dessins ---------- */
-const pilule = p => p ? `<span class="plan ${p === "3 plans" ? "trois-plans" : p.toLowerCase()}">${p === "Soutien" || p === "3 plans" ? p : p}</span>` : "";
+const pilule = p => p ? `<span class="plan ${{ "3 plans": "trois-plans", "En biais": "biais" }[p] || p.toLowerCase()}">${p}</span>` : "";
 const traits = ids => ids.map(i => D.traits[i]).join("");
 /* Le bonhomme qui fait l'exo. bouge = avec les articulations en violet (jamais pendant la question). */
 function geste(id, bouge) { const x = X.EXO[id], m = x.me; return Gestes.svg(id, { bouge: bouge ? [...(m.c || []), ...(m.s || []), ...(m.e ? [m.e] : m.d ? ["tronc.rotation"] : [])] : [], fige: matchMedia("(prefers-reduced-motion: reduce)").matches, aria: `Le geste : ${esc(x.nom)}` }); }
@@ -44,6 +44,7 @@ const SANS_MAIN = ["genou", "hanche"];   // là, un cadre intérieur cache la ma
 function dessin(d) {   // en 3D quand le téléphone sait faire et que le modèle a ce muscle, sinon le dessin
   let { vue, mode, n, points, zoom, os, figure } = d;
   if (d.phys) return schema(d);
+  if (mode === "pose" || mode === "attache") return window.Trois?.html({ mode, n }, mode === "pose" ? `${esc(X.maj(X.leMuscle(n)))}, posé sur ceux qui sont dessous, en 3D` : `Là où s'attache ${esc(X.leMuscle(n))}, en 3D`) || dessin({ vue: D.vues.find(v => v.m.includes(n)).id, mode: "montre", n });
   if (d.pose) return poseDur(d.pose, d.lignes ? { pose: d.i, lignes: d.lignes } : { levier: true });
   if (d.geste) return geste(d.geste, d.bouge);
   if (d.duo) return `<div class="duo">${geste(d.duo, true)}${dessin({ mode: "exo", x: d.duo })}</div>`;
@@ -265,11 +266,11 @@ function annonce() {
   if (s.type === "examen") return "Examen blanc : 30 questions, corrigé à la fin";
   if (s.type === "libre") return s.faibles ? "On commence par tes points faibles" : "Tu as tout fait. On revoit tes points faibles";
   if (s.type === "theme") return `${s.theme === "physio" ? "Physiologie" : X.THEMES[s.theme].nom} : ${X.min1(s.titre)}${s.sur > 1 ? `, leçon ${s.num} sur ${s.sur}` : ""}`;
-  const r = X.NOM_REGION[s.etape.r];
-  if (s.type === "quiz") return `${r}, palier ${s.etape.p} : le boss, ${X.durete(E).quiz} questions`;
-  if (s.type === "saut") return `${r}${s.etape.p ? `, palier ${s.etape.p}` : ", les os et les articulations"} : tu connais déjà ? On vérifie`;
+  const r = X.nomEtape(s.etape), ou = s.etape.r === "unite0" ? r : `${r}, ${X.partieDe(s.etape)}`;
+  if (s.type === "quiz") return `${s.etape.ens ? r : ou} : le boss, ${X.durete(E).quiz} questions`;
+  if (s.type === "saut") return `${ou} : tu connais déjà ? On vérifie`;
   if (s.type === "rattrapage") return `${r} : ce que tu as raté`;
-  return `${r}${s.etape.r === "unite0" ? "" : s.etape.p ? `, palier ${s.etape.p}` : ", os et articulations"} : leçon ${s.num} sur ${s.sur}`;
+  return `${ou}${s.sur > 1 ? ` : leçon ${s.num} sur ${s.sur}` : ""}`;
 }
 let neuve = false;   // une nouvelle version est prête : on passe dessus en revenant à l'accueil, jamais au milieu d'une question
 function accueil() {
@@ -376,8 +377,8 @@ function ecranFiches(mat) {
   const fini = l => { const a = l.filter(f => !X.enBonus(E, f)); return (a.length ? a : l).every(f => X.acquise(E, f.id)); }, matieres = g => X.MATIERES.filter(m => m.g === g);
   if (!mat) {
     const dues = X.fichesDues(E, auj());
-    return ecranChoix("Lire", "Que veux-tu lire ?", [...(dues.length ? [{ id: "rappel", nom: "Rappels du jour", dit: dues.length > 1 ? `${dues.length} fiches à vérifier` : dues[0].titre, icone: "alerte", fort: true }] : []), ...GROUPES.map(g => ({ id: g, nom: g, dit: avancement(matieres(g).flatMap(m => de(m.id))), icone: ICONE[g] }))],
-      c => { if (c === "rappel") return ouvreFiche(dues[0].id); const l = matieres(c), k = l.length > 1 ? c : l[0].id; ouPlace[k] = 0; ecranFiches(k); });
+    return ecranChoix("Lire", "Que veux-tu lire ?", [...(dues.length ? [{ id: "rappel", nom: "Rappels du jour", dit: dues.length > 1 ? `${dues.length} fiches à vérifier` : dues[0].titre, icone: "alerte", fort: true }] : []), { id: "ensembles", nom: "Les ensembles", dit: "L'os, puis ses muscles", icone: "cube" }, ...GROUPES.map(g => ({ id: g, nom: g, dit: avancement(matieres(g).flatMap(m => de(m.id))), icone: ICONE[g] }))],
+      c => { if (c === "rappel") return ouvreFiche(dues[0].id); if (c === "ensembles") { ouPlace[c] = 0; return Visite.liste(); } const l = matieres(c), k = l.length > 1 ? c : l[0].id; ouPlace[k] = 0; ecranFiches(k); });
   }
   const groupe = GROUPES.includes(mat), M_ = X.MATIERES.find(m => m.id === mat), avant = groupe || matieres(M_.g).length === 1 ? undefined : M_.g;
   const lignes = groupe ? matieres(mat).map(m => `<button class="option court" data-m="${m.id}">${esc(m.nom)}<small>${fini(de(m.id)) ? `<b class="su">${I.ok}</b>` : ""}${avancement(de(m.id))}</small></button>`) : de(mat).map((f, i, l) => `${X.enBonus(E, f) && (!i || !X.enBonus(E, l[i - 1])) ? `<h2 class="rubrique">${BONUS}</h2>` : ""}<button class="option court" data-f="${f.id}">${esc(f.titre)}<small>${etatFiche(f)}</small></button>`);
@@ -416,14 +417,14 @@ function ligneFiche(id) {
 }
 function ecranLire(id) {
   X.lireFiche(E, id, auj()); garde();
-  const f = X.FICHE[id], l = f.cartes.map(ligneFiche), src = X.sourcesDe(f), x = E.lues[id], n = X.passage(E, id), cours = !X.enPlus(f.s);
+  const f = X.FICHE[id], l = f.cartes.map(ligneFiche), src = X.sourcesDe(f), x = E.lues[id], n = X.passage(E, id), livre = X.pagesDe(f), liens = src.filter(s => s[2]);
   for (const a of l) if (a.im && !dessin(a.im)) a.im = null;   // pas de tracé pour ce ligament, ou téléphone sans 3D
   const debut = l.findIndex(a => a.im);
   const premiere = f.fig ? dessin({ phys: f.fig.nom, noms: true }) : debut >= 0 ? dessin(l[debut].im) : "";
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Retour">${I.retour}</button><span class="marque">Fiche</span><span class="rond"></span></div>
   <h1 class="question">${esc(f.titre)}<small>${esc(X.MATIERES.find(m => m.id === f.s).nom)}</small></h1>${premiere ? `<div class="vignette">${premiere}</div>` : ""}
   <div class="lecture defile">${f.s.startsWith("s-") ? `<p class="repere">${REPERE}</p>` : ""}${l.map((a, i) => { const h = `<b>${esc(a.nom)}${a.etoile ? " ★" : ""} ${a.plan ? pilule(a.plan) : ""}${a.sous ? `<small>${esc(a.sous)}</small>` : ""}</b>${a.h}`; return a.im && !f.fig ? `<button class="point-cle" data-i="${i}" aria-pressed="${i === debut}">${h}</button>` : `<div class="point-cle">${h}</div>`; }).join("")}
-  <details class="sources"><summary>D'où ça vient (${src.length + (cours ? 1 : 0)})</summary>${cours ? `<p>Comparé avec les livres.</p>` : ""}${src.map(s => `<a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])} (${s[1]})</a>`).join("")}</details></div>
+  <details class="sources"><summary>D'où ça vient (${src.length})</summary>${livre.length ? `<p><b>${esc(D.livre)}</b>, p. ${livre.join(", ")}.</p>${liens.length ? "<p>Pour recouper. En cas de désaccord, l'appli suit le livre.</p>" : ""}` : ""}${liens.map(s => `<a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])} (${s[1]})</a>`).join("")}</details></div>
   <button class="gros" id="go">Teste-toi<small>${n ? `Pour t'entraîner. Prochain rappel : ${dansJours(Math.max(1, x.du - auj()))}` : x.total ? `Ton meilleur : ${x.justes} sur ${x.total}` : "Une dizaine de questions, sans la fiche"}</small></button></section>`);
   surClic("#ret", () => ecranFiches(f.s)); surClic("#go", () => testeFiche(id));
   app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-pressed") === "true") return; app.querySelectorAll("[data-i]").forEach(o => o.setAttribute("aria-pressed", o === b)); $(".vignette").innerHTML = dessin(l[b.dataset.i].im) || ""; window.Trois?.monte(app); });
@@ -467,6 +468,7 @@ function suite() {
   if (s.i >= s.items.length) return bilan();
   const it = s.items[s.i], o = { fait: s.i / s.items.length, quitter: () => { garde(); accueil(); } };
   if (it.t === "fiche") return ecranFiche(X.CARTES[it.c], { ...o, suite: () => { it.vue = 1; garde(); suite(); } });
+  if (it.t === "visite") return Visite.ecran(X.ENS[it.e], it.v, { ...o, k: it.k, note: k => { it.k = k; garde(); }, suite: () => { it.vue = 1; garde(); suite(); } });
   if (it.t === "sac") return ecranSac(it, o);
   if (it.t === "geste") return ecranGeste(X.FAITS[it.f], { ...o, suite: () => { it.vue = 1; garde(); suite(); } });
   let force = 0; const su = () => (E.faits[it.q.f] || {}).e || 0, mot = s.secret ? `Examen blanc · ${s.i + 1} sur ${s.items.length}` : it.devine ? "Avant d'apprendre : essaie de deviner" : it.avant ? "Avant d'apprendre : à ton avis ?" : it.chauffe ? "Échauffement" : it.reprise ? "On retente" : s.type === "quiz" ? motBoss(s) : it.niv && !s.i ? "Plus tu retiens, plus c'est dur" : "", compte = !s.secret && !it.avant && !it.devine;
@@ -565,8 +567,11 @@ function verdict(q, ok, rep, o) {
 const PIEGE = { 81: "Le chef court du biceps fémoral est le seul ischio à ne pas croiser la hanche." };
 const pieges = n => D.pieges.filter(p => p.muscles.includes(n)).map(p => PIEGE[n] || p.texte);
 const attache = (n, k) => esc(X.texteAttache(n, k)), mots = n => X.sensLibre(n) ? X.DEUX_ATTACHES : ["Origine", "Terminaison"], noteSens = n => X.autreSens(n) ? `<span class="petit doux">${esc(X.autreSens(n))}</span>` : "";
+/* La page du livre de référence, sur chaque fiche d'anatomie. */
+const pageDuLivre = id => D.pages[id] ? `<p class="petit doux">Source : Calais-Germain, p. ${D.pages[id].split(",")[0]}</p>` : "";
 /* Deux sources sur la carte, toutes les autres dans « Lire ». */
 const sourcesCarte = id => { const l = D.refs[id] || [], n = l.length - 2; return `Source${l.length > 1 ? "s" : ""} : ${l.slice(0, 2).map(i => `${esc(D.sources[i][0])} (${D.sources[i][1]})`).join("\u00a0; ")}${n > 0 ? `, et ${n} autre${n > 1 ? "s" : ""} dans « Lire »` : ""}`; };
+const en3d = d => !!(window.Trois && Trois.peut(d) && Trois.pret());
 function ecranFiche(c, o) {
   let h = "";
   if (c.t === "unite0") { const u = X.U0[c.id.slice(2)];
@@ -584,8 +589,9 @@ function ecranFiche(c, o) {
   else if (c.t === "art" || c.t === "lig") { const a = X.ART[c.a], im = dessin({ mode: "point", os: a.id }), l = [];
     if (a.entre) l.push(["Entre", a.entre]); if (a.forme) l.push(["Type", `${X.FORMES[a.forme]} : ${X.FORME_DIT[a.forme]}`]); if (a.de && a.a) l.push(["Il va de", a.de], ["à", a.a]);
     h = `${im || '<div class="pousse"></div>'}<h1>${esc(a.nom)}${c.t === "lig" ? `<small>${esc(X.maj(a.genre))}${im ? ", tracé simplifié en violet" : ""}</small>` : ""}</h1><p>${esc(a.fait)}</p>${l.length ? `<div class="lignes">${l.map(x => `<div><b>${x[0]}</b><span>${esc(x[1])}</span></div>`).join("")}</div>` : ""}${im ? "" : '<div class="pousse"></div>'}`; }
-  else { const m = X.M[c.n], v = D.vues.find(v => v.m.includes(c.n)), actes = `<div><b>${m.pl ? "Ils font" : "Il fait"}</b><div class="gestes">${m.act.map(a => `<div class="geste"><span>${esc(a.t)}</span>${pilule(a.plan)}</div>`).join("")}</div></div>`;
-    h = `${dessin({ vue: v.id, mode: "montre", n: c.n })}<h1>${esc(m.nom)}<small>${esc(m.sous || m.g)}</small></h1><div class="lignes"><div><b>${m.pl ? "Ils vont" : "Il va"} de</b><span>${attache(c.n, "ins")}</span></div><div><b>à</b><span>${attache(c.n, "ter")}${noteSens(c.n) && "<br>" + noteSens(c.n)}</span></div>${actes}<div><b>Tu le sens</b><span>${esc(m.exo)}</span></div></div>${pieges(c.n).slice(0, 1).map(p => `<p class="piege"><b>Piège.</b> ${esc(p)}</p>`).join("")}${m.e ? "" : `<button class="lien" id="prog" aria-pressed="${E.programme.includes(c.n)}"></button>`}`; }
+  else { const m = X.M[c.n], v = D.vues.find(v => v.m.includes(c.n)), place = c.t === "muscle", bouts = c.t === "attaches", couleur = bouts && en3d({ mode: "attache", n: c.n }), actes = `<div><b>${m.pl ? "Ils font" : "Il fait"}</b><div class="gestes">${m.act.map(a => `<div class="geste"><span>${esc(a.t)}</span>${pilule(a.plan)}</div>`).join("")}</div></div>`;
+    h = `${dessin(place ? { mode: "pose", n: c.n } : bouts ? { mode: "attache", n: c.n } : { vue: v.id, mode: "montre", n: c.n })}<h1>${esc(m.nom)}<small>${esc(m.sous || m.g)}</small></h1><div class="lignes${bouts ? " bouts" : ""}">${place ? `<div><b>Où</b><span>${esc(X.ENS[X.PLACE[c.n].ens].etages[X.PLACE[c.n].etage].nom)}. ${esc(X.PLACE[c.n].ou)}</span></div>` : `<div><b>${couleur ? '<i class="pastille depart"></i>' : ""}${bouts ? mots(c.n)[0] : m.pl ? "Ils vont de" : "Il va de"}</b><span>${attache(c.n, "ins")}</span></div><div><b>${couleur ? '<i class="pastille arrivee"></i>' : ""}${bouts ? mots(c.n)[1] : "à"}</b><span>${attache(c.n, "ter")}${noteSens(c.n) && "<br>" + noteSens(c.n)}</span></div>`}${actes}${bouts ? "" : `<div><b>Tu le sens</b><span>${esc(m.exo)}</span></div>`}</div>${pieges(c.n).slice(0, 1).map(p => `<p class="piege"><b>Piège.</b> ${esc(p)}</p>`).join("")}${m.e ? "" : `<button class="lien" id="prog" aria-pressed="${E.programme.includes(c.n)}"></button>`}`; }
+  h += pageDuLivre(c.n && !c.t.startsWith("unite") && X.M[c.n] ? "m" + c.n : c.id);
   montre(`<section class="ecran">${barre(o)}<div class="fiche defile">${h}</div><button class="gros" id="ok" style="margin-top:10px">J'ai compris</button></section>`);
   surClic("#quit", o.quitter); surClic("#ok", o.suite);
   const p = $("#prog"); if (p) { const t = () => { const o = E.programme.includes(c.n); p.textContent = o ? "★ Au programme (touche pour enlever)" : "☆ Mettre au programme"; p.setAttribute("aria-pressed", o); }; t(); p.onclick = () => { E.programme = E.programme.includes(c.n) ? E.programme.filter(x => x !== c.n) : [...E.programme, c.n]; garde(); t(); }; }
@@ -606,7 +612,7 @@ const zoomDe = r => r && r !== "unite0" ? { cadre: (r === "genou" ? [14, 373, 92
 function ecranSac(it, o) {
   const n = it.liste.length, dedans = () => it.mots.filter(k => it.liste.includes(k)).length, noms = () => it.mots.map(k => esc(X.M[k].nom)).join(", ");
   const image = () => corps(k => it.mots.includes(k) ? 1 : 0, zoomDe(it.r));
-  montre(`<section class="ecran sac">${barre(o)}<p class="retour">Vide ton sac</p><h1 class="question">${esc(X.NOM_REGION[it.r])} : écris tous les muscles dont tu te souviens</h1>
+  montre(`<section class="ecran sac">${barre(o)}<p class="retour">Vide ton sac</p><h1 class="question">${esc(it.ens ? X.ENS[it.ens].nom : X.NOM_REGION[it.r])} : écris tous les muscles dont tu te souviens</h1>
   <div class="image">${image()}</div><p class="compte" aria-live="polite"><b id="nb">${dedans()} sur ${n}</b> <span id="noms">${noms()}</span></p><p class="retour" id="dit" aria-live="polite"></p>
   <form class="saisie" id="f"><input id="nom" type="text" aria-label="Nom d'un muscle" placeholder="Un muscle" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" enterkeyhint="next"><button class="gros" style="width:auto;min-height:54px;font-size:17px">Ajouter</button></form><button class="lien" id="fini">J'ai tout sorti</button></section>`);
   const c = $("#nom"), dit = t => { $("#dit").textContent = t; };
@@ -617,8 +623,8 @@ function ecranSac(it, o) {
     surClic("#quit", o.quitter); surClic("#ok", suite);
   };
   surClic("#quit", o.quitter); surClic("#fini", fin);
-  $("#f").onsubmit = e => { e.preventDefault(); const t = c.value.trim(); if (!t) return c.focus(); const k = X.trouveMuscle(it.r, t);
-    if (k === null) { dit("Pas trouvé dans cette région. Vérifie le nom."); c.select(); return; }
+  $("#f").onsubmit = e => { e.preventDefault(); const t = c.value.trim(); if (!t) return c.focus(); const k = X.trouveMuscle(it.r, t, it.ens);
+    if (k === null) { dit("Pas trouvé ici. Vérifie le nom."); c.select(); return; }
     if (it.mots.includes(k)) { dit("Celui-là, tu l'as déjà."); c.value = ""; return; }
     it.mots.push(k); garde(); c.value = ""; dit(it.liste.includes(k) ? "" : "Bien vu, et tu ne l'as même pas encore appris ici."); son(SON_OK);
     $("#nb").textContent = `${dedans()} sur ${n}`; $("#noms").innerHTML = noms(); $(".image").innerHTML = image();
@@ -633,7 +639,7 @@ function bilan() {
   if (!rate) son(SON_FIN);
   const region = s.zone || (s.fiche && X.NOM_REGION[X.FICHE[s.fiche].s] ? X.FICHE[s.fiche].s : (etape || "").split(".")[0]), fini = b.reussi && X.regionFinie(E, region);
   const titre = s.type === "quiz" ? (rate ? "Le boss a tenu" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "Boss battu") : s.type === "rattrapage" ? (rate ? "Presque" : fini ? `${X.NOM_REGION[region]} : c'est allumé !` : "C'est rattrapé") : s.type === "examen" ? "Examen blanc fini" : s.type === "saut" ? (rate ? "Bon à savoir" : "Tu connaissais déjà") : s.type === "revisions" ? "Révisions faites" : s.type === "zone" ? `${X.NOM_REGION[region]} : révisé` : s.type === "theme" ? "Bien joué" : s.type === "fiche" ? ({ frais: "Bien joué", tot: "Bon entraînement", relue: "Bien joué", reste: "Tu t'en souviens", acquise: "Fiche acquise", oublie: "Ça s'est effacé", relire: "Fiche à relire" })[b.suite] : s.type === "libre" ? "Bien joué" : "Leçon finie";
-  const ou = etape && `${X.NOM_REGION[region]}${etape.endsWith(".0") ? ", les os et les articulations" : `, palier ${etape.split(".")[1]}`}`;
+  const ou = etape && `${X.nomEtape(X.etapeDe(etape))}, ${X.partieDe(X.etapeDe(etape))}`;
   const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait ${b.faut} sur ${b.total}. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? (t => `${t.nom.replace(/ :.*/, "")} : tu en as vu ${t.sus} sur ${t.sur}.`)(X.themes(E, j).find(t => t.th === s.theme)) : s.type === "fiche" ? ({ frais: "C'est encore frais dans ta tête. Premier rappel demain.", tot: `Le prochain rappel, c'est ${dansJours(E.lues[s.fiche].du - j)}.`, relue: "Mais tu venais de la relire. On refait le rappel demain, sans relire.", reste: `Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}, sans relire.`, acquise: `Tu l'as retrouvée sur plusieurs jours, sans relire. Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}.`, oublie: "C'est normal d'oublier. Relis-la. Rappel demain.", relire: "Relis-la, puis réessaie." })[b.suite] : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j), apres = X.suivant(E, j), attend = apres?.entre ? apres.faits.length : 0;   // la journée est finie quand les rappels sont faits aussi
   const zoom = zoomDe(region);
@@ -648,13 +654,17 @@ function bilan() {
 
 /* ---------- Le chemin ---------- */
 function chemin() {
-  const p = X.suivant(E, auj()), ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), noms = ["Les os et les articulations", "Muscles ★ : nom, place, action", "Origine et terminaison", "Le reste, les exos et les ligaments"];
-  const ligne = x => { const f = !X.aFaire(E, x).length && (!x.quiz || (E.quiz[x.id] || {}).ok), c = ici && ici.id === x.id; return `<div class="etape ${f ? "fini" : c ? "ici" : ""}"><i>${f ? I.ok : ""}</i><div><b>${x.r === "unite0" ? "Les plans et les mots" : `${X.NOM_REGION[x.r]} · ${noms[x.p]}`}</b>${c ? "<small>Tu es ici</small>" : ""}</div>${c && X.sautable(E, x) && !E.seance ? `<button class="sauter" id="sauter">Je connais déjà</button>` : ""}</div>`; };
+  const ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), finie = x => !X.aFaire(E, x).length && (!x.quiz || X.battu(E, x));
+  const blocs = []; for (const x of l) { const b = blocs[blocs.length - 1]; if (x.ens && b && b.ens === x.ens) b.l.push(x); else blocs.push({ ens: x.ens, r: x.r, l: [x] }); }   // une ligne par ensemble
+  const ligne = (b, i) => {
+    const c = ici && b.l.some(x => x.id === ici.id), f = b.l.every(finie), titre = b.r === "unite0" ? "Les plans et les mots" : b.ens ? X.ENS[b.ens].nom : `${X.NOM_REGION[b.r]} : le reste`;
+    return `${b.ens && blocs[i - 1]?.r !== b.r ? `<h2 class="rubrique">${esc(X.NOM_REGION[b.r])}</h2>` : ""}<div class="etape ${f ? "fini" : c ? "ici" : ""}"><i>${f ? I.ok : ""}</i><div><b>${esc(titre)}</b>${c ? `<small>Tu es ici${b.ens ? ` : ${X.partieDe(ici)}` : ""}</small>` : !b.ens && b.r !== "unite0" ? "<small>Autres muscles, exos et ligaments</small>" : ""}${c && X.sautable(E, ici) && !E.seance ? `<button class="sauter" id="sauter">Je connais déjà</button>` : ""}</div>${b.ens ? `<button class="rond voir" data-v="${b.ens}" aria-label="Voir en 3D : ${esc(titre)}">${I.cube}</button>` : ""}</div>`; };
   const ferme = X.REGIONS.filter(r => !X.OUVERTES.includes(r[0])).map(r => r[1]), th = Object.fromEntries(X.themes(E, auj()).map(t => [t.th, t]));
   const plus = X.durete(E).rang < 2 ? "" : `<p class="petit doux" style="padding:0 4px 10px">${X.avecPlus(E, auj()) ? "Entre deux leçons, tu vois aussi" : "Après les muscles ★ de l'examen, tu verras aussi"} les nerfs (${th.nerfs.sus} sur ${th.nerfs.sur}), la mécanique (${th.meca.sus} sur ${th.meca.sur}), la physiologie (${th.physio.sus} sur ${th.physio.sur}) et la santé (${th.sante.sus} sur ${th.sante.sur}).</p>`;
-  montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div>${plus}<div class="pousse defile">${l.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
-  surClic("#ret", accueil); $(".etape.ici")?.scrollIntoView({ block: "center" });
-  surClic("#sauter", () => { E.seance = X.composer(E, { type: "saut", etape: ici }, auj()); garde(); suite(); });   // un quiz, et s'il est bon le palier est sauté
+  montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div>${plus}<div class="pousse defile">${blocs.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
+  surClic("#ret", accueil); if (ouPlace.chemin) remettre("chemin"); else $(".etape.ici")?.scrollIntoView({ block: "center" }); ouPlace.chemin = 0;
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { garderPlace("chemin"); Visite.entiere(b.dataset.v, chemin); });
+  surClic("#sauter", () => { E.seance = X.composer(E, { type: "saut", etape: ici }, auj()); garde(); suite(); });   // un quiz, et s'il est bon l'étape est sautée
 }
 
 /* Remettre une sauvegarde : on vérifie le fichier, on demande, puis on remplace. */

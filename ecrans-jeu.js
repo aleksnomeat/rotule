@@ -71,7 +71,7 @@ function finMystere() {
   surClic("#part", () => partage(`Rotule, muscle mystère ${Math.max(1, Jeu.numero(j))} : ${m.gagne ? m.essais.length : "X"}/${Jeu.ESSAIS}\n${g}\n${adresse()}`, $("#part")));
 }
 /* La fiche d'un seul muscle, puis on revient d'où on vient. */
-const voirMuscle = (n, retour) => ecranFiche(X.CARTES[`m${n}.1`], { haut: `<div class="tete"><button class="rond" id="quit" aria-label="Retour">${I.retour}</button><span class="marque">Fiche</span><span class="rond"></span></div>`, quitter: retour, suite: retour });
+const voirMuscle = (n, retour) => ecranFiche({ ...X.CARTES[`m${n}.1`], t: "tout" }, { haut: `<div class="tete"><button class="rond" id="quit" aria-label="Retour">${I.retour}</button><span class="marque">Fiche</span><span class="rond"></span></div>`, quitter: retour, suite: retour });
 
 /* ---------- Contre la montre, et défi ---------- */
 let course = null;   // la partie en cours : rien n'est gardé si on quitte l'appli au milieu
@@ -177,7 +177,7 @@ function ecranCartes() {
 }
 function ficheCarte(n) {
   const m = X.M[n], c = Jeu.carte(E, n), l = [...new Set(Jeu.pourMonter(E, n).map(id => faitDit(n, X.FAITS[id].k)))].filter(Boolean), reste = l.length ? ` Il manque : ${l.join(", ")}.` : "";
-  const mot = !c ? `Tu la gagnes en apprenant ce muscle. Tu le vois ici : ${X.NOM_REGION[m.r]}, palier ${m.e ? 1 : 3}.` : c === 1 ? `Pour l'argent : retrouve tout au rappel du lendemain.${reste}` : c === 2 ? `Pour l'or : sache-le encore au rappel J7.${reste}` : c === 3 ? `Pour le diamant : sache-le encore au rappel J14.${reste}` : "Tu ne l'oublieras pas de sitôt.";
+  const mot = !c ? `Tu la gagnes en apprenant ce muscle. Tu le vois ici : ${X.min1(X.ENS[X.PLACE[n].ens].nom)}.` : c === 1 ? `Pour l'argent : retrouve tout au rappel du lendemain.${reste}` : c === 2 ? `Pour l'or : sache-le encore au rappel J7.${reste}` : c === 3 ? `Pour le diamant : sache-le encore au rappel J14.${reste}` : "Tu ne l'oublieras pas de sitôt.";
   fenetre(`<div class="grande-carte r${c}">${dessin({ vue: vueDe(n), mode: "montre", n })}</div><h1>${c ? esc(m.nom) : "Carte à découvrir"}<small class="rang-c">${Jeu.CARTES[c]}</small></h1><p>${esc(mot)}</p>`, [...(c ? [{ t: "Lire sa fiche", f: () => voirMuscle(n, ecranCartes) }] : []), { t: "Fermer", lien: !!c }]); window.Trois?.monte(app);
 }
 
