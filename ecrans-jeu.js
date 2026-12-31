@@ -19,7 +19,7 @@ async function partage(texte, b) {
 /* ---------- Choisir un jeu ---------- */
 function ecranJouer() {
   const m = Jeu.mystere(E, auj()), g = E.jeux, n = D.muscles.filter(x => Jeu.carte(E, x.n)).length;
-  ecranChoix("Jouer", "Tu joues à quoi ?", [
+  ecranChoix("Jouer", "À quoi veux-tu jouer ?", [
     { id: "mystere", nom: "Muscle mystère", dit: m.fini ? `${m.gagne ? `Trouvé en ${pluriel(m.essais.length, "essai")}` : "Raté"}. Un autre demain` : m.essais.length ? `Il te reste ${pluriel(Jeu.ESSAIS - m.essais.length, "essai")}` : "Un nouveau chaque jour", icone: "mystere", fort: !m.fini },
     { id: "chrono", nom: "Contre la montre", dit: g.chrono.record ? `Ton record : ${g.chrono.record}` : "2 minutes, 3 erreurs", icone: "chrono" },
     { id: "defi", nom: "Défier un pote", dit: "Les mêmes questions", icone: "defi" },
@@ -105,7 +105,7 @@ function questionCourse() {
 }
 function finCourse() {
   const c = course; if (!c) return; course = null; clearInterval(c.h); const p = c.p, j = auj(), contre = c.contre; let haut, titre, phrase, boutons, rate = false;
-  const retour = p.rates.length ? `<div class="rates defile"><h2 class="rubrique">Ce que tu as raté</h2>${p.rates.map(({ q }) => `<p><b>${esc(q.t === "vf" ? (q.bon === "vrai" ? "Vrai" : "Faux") : X.bonneReponse(q))}</b>${esc(X.pourquoi(q, q.bon).t)}</p>`).join("")}</div>` : "";
+  const retour = p.rates.length ? `<div class="rates defile"><h2 class="rubrique">Ce que tu as raté</h2>${p.rates.map(({ q }) => `<p><b>${esc(X.bonneReponse(q))}</b>${esc(X.pourquoi(q, q.bon).t)}</p>`).join("")}</div>` : "";
   if (c.mode === "chrono") { const r = Jeu.finChrono(E, p, j); haut = "Contre la montre"; titre = r.battu && r.avant ? "Nouveau record" : r.battu ? "Ton premier record" : p.score === r.record ? "Record égalé" : `Ton record : ${r.record}`; phrase = r.reviennent ? `${r.reviennent > 1 ? "Tes erreurs reviennent" : "Ton erreur revient"} demain en révision.` : p.mieux > 4 ? `${p.mieux} justes d'affilée.` : ""; son(r.battu ? SON_FIN : SON_OK);
     boutons = [["go", "gros", "Rejouer"], ["second", "lien", "Défier un pote"]]; }
   else { Jeu.cale(E); const d = E.jeux.defi; d.n++; Jeu.ramene(E, p, j); haut = "Défi"; const ecart = contre && p.score - contre.score; if (ecart > 0) d.gagnes++; rate = ecart < 0; titre = !contre ? "Ta série est prête" : ecart > 0 ? `Gagné, ${p.score} à ${contre.score}` : ecart < 0 ? `Perdu, ${p.score} à ${contre.score}` : `Égalité, ${p.score} partout`; phrase = !contre ? "Envoie-la : ton pote aura les mêmes questions." : ""; son(!contre || ecart >= 0 ? SON_FIN : SON_OK);

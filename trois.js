@@ -303,7 +303,7 @@ function vignette(n, k, gris) {
 }
 function monte(racine) {
   const boite = racine.querySelector("[data-trois]"); if (!boite) { vue = null; const b = racine.querySelector("[data-corps]"); if (b) entier(b); return; }
-  const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne) boite.querySelector(".aide").remove();
+  const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne || boite.clientHeight < 130) boite.querySelector(".aide")?.remove();   // petite image : l'étiquette cacherait le muscle
   const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
   if (d.mode === "exo") {   // les muscles d'un exo, de face et de dos en même temps
     const x = lot(d), l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) || (x.a || []).includes(n) ? C_BOUGE : C_TIENT])); const bras = l.every(n => lis(n).b[0][1] < -150), k = cadre(l, 1.15, bras ? 300 : 420); Object.assign(v, k, { large: k.large * .9 }); if (!bras) { v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; } }   // tout est dans le bras ou la main : on cadre dessus, sinon on garde le tronc en vue
@@ -330,13 +330,16 @@ const PLATRE = [1.02, .97, .90], C_IVOIRE = [1.04, .98, .86], TOUR = 14000;
 /* La ligne blanche, entre les deux droits de l'abdomen : un ruban clair qui suit leur bord. Sans elle, on voit une fente. */
 const ligneBlanche = () => tampons["=blanche"] ||= (p => { const t = {}; for (let i = 0; i < p.length; i += 3) { const z = Math.round(p[i + 2] / 30); if (!t[z] || p[i] > t[z][0]) t[z] = [p[i], p[i + 1], p[i + 2]]; } return tube(Object.values(t).sort((a, b) => a[2] - b[2]).map(q => [G().midi, q[1] + 1, q[2]]), 5.5); })(lis(7).p);
 const htmlCorps = (force, aria, cote = 0) => { const k = document.createElement("i"); k.className = "corps3"; k.setAttribute("role", "img"); k.setAttribute("aria-label", aria); k.dataset.corps = JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +force(+n).toFixed(2)]).filter(x => x[1] > .02))); k.dataset.cote = cote; return pret() ? k.outerHTML : null; };
+const couleurs = (v, boite) => { const f = JSON.parse(boite.dataset.corps); for (const n of v.pleins) v.teintes[n] = PLATRE.map((x, i) => x + (MUSCLE[i] * 1.05 - x) * (f[n] || 0)); };
+/* Change les couleurs du corps déjà à l'écran : au bilan du test, les régions s'allument une par une. */
+function allumeCorps(force) { const b = document.querySelector("[data-corps]"); if (!b) return; b.dataset.corps = JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +force(+n).toFixed(2)]).filter(x => x[1] > .02))); if (vue?.boite === b) { couleurs(vue, b); redessine(); } }
 function entier(boite) {
   if (!G()) return;   // corps3d.js arrive encore : app.js rappelle « monte » quand il est là
-  const forces = JSON.parse(boite.dataset.corps), l = Object.keys(G().pieces).filter(k => +k).map(Number), calme = matchMedia("(prefers-reduced-motion: reduce)").matches, repos = -.42;
-  const v = { deux: true, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: Object.fromEntries(l.map(n => { const f = forces[n] || 0; return [n, PLATRE.map((x, i) => x + (MUSCLE[i] * 1.05 - x) * f)]; })) };
+  const l = Object.keys(G().pieces).filter(k => +k).map(Number), calme = matchMedia("(prefers-reduced-motion: reduce)").matches, repos = -.42;
+  const v = { deux: true, boite, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: {} };
   boite.prepend(c); vue = null; let pris = false; const reste = [...CORPS.map(k => k.replace("~", "")), ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
   const tourne = t0 => { let avant = t0, n = 0, lent = 0; const pas = t => { if (pris || vue !== v || !ici()) return; const k = (t - t0) / TOUR; if (t - avant > 70 && n++ > 3) lent++; if (k >= 1 || lent > 8) { v.tour = repos; return peins(); } if (t - avant >= 30) { avant = t; const e = k * k * (3 - 2 * k); v.tour = repos + e * 2 * Math.PI; peins(); } requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
-  const charge = () => { if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge); v.rubans = [ligneBlanche()]; vue = v; peins(); boite.classList.add("la"); doigt(v, boite, calme, () => { pris = true; }); if (!calme) setTimeout(() => tourne(performance.now()), 900); };
+  const charge = () => { if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge); v.rubans = [ligneBlanche()]; couleurs(v, boite); vue = v; peins(); boite.classList.add("la"); doigt(v, boite, calme, () => { pris = true; }); if (!calme) setTimeout(() => tourne(performance.now()), 900); };
   charge();
 }
 /* Explorer : le corps entier, en vraies couleurs. Un doigt : de côté il tourne, de haut en bas il glisse. Deux doigts : zoomer et déplacer. Un toucher : la pièce sous le doigt.
@@ -390,5 +393,5 @@ const colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map
 const choisit = n => colore(k => k === n ? undefined : vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65));
 const corrige = (bon, rate) => { if (vue) nomme([[bon, "juste"], ...(rate !== null && rate !== undefined && rate !== bon ? [[rate, "faux"]] : [])]); colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); };
 toile();
-window.Trois = { htmlCorps, explore, vignette, tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
+window.Trois = { htmlCorps, allumeCorps, explore, vignette, tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
 })();

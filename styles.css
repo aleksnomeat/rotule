@@ -57,6 +57,25 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .semaine .fait{background:var(--violet);color:#fff} .semaine .joker{background:var(--lilas);box-shadow:inset 0 0 0 2px var(--violet)} .semaine .avenir{background:none;box-shadow:inset 0 0 0 2px var(--creme)}
 .semaine .ici{outline:3px solid var(--violet);outline-offset:2px} .semaine svg{width:19px;height:19px}
 
+/* arrivée : ce qu'il vise, c'est noté, puis où il en est */
+.promesse{font-size:15px;color:var(--gris);padding-right:8px} .salut{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center} .salut .fonte{flex:none;margin-bottom:-12px} .salut+.trois{margin-top:0}
+.pret{justify-content:center;align-items:center;text-align:center;gap:6px;cursor:pointer} .pret .fonte{margin-bottom:22px} .pret p{font-size:20px;color:var(--gris)}
+.niveau-la h1{padding-top:6px} .mot-niveau{padding-top:4px;flex:none}
+.route{position:relative;height:12px;border-radius:9px;background:var(--creme);margin:14px 0 26px;flex:none} .route i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--violet);transition:width .45s ease}
+.route span{position:absolute;top:15px;font-size:14px;font-weight:650;color:var(--gris)} .route .toi{color:var(--violet);transform:translateX(-50%);transition:left .45s ease;min-width:26px;text-align:center} .route .but{right:0}
+.moitie{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:6px} .moitie .corps{padding:0} .moitie>.corps3,.moitie>.corps{min-height:0;height:100%}
+.points{display:flex;flex-direction:column;justify-content:center;min-height:0} .points h2{font-size:15px;font-weight:700;color:var(--violet);padding:8px 0 3px} .points h2:first-child{padding-top:0}
+.points p{display:flex;align-items:center;gap:9px;font-size:16.5px;font-weight:600;line-height:1.2;padding:4.5px 0;white-space:nowrap;opacity:0;transform:translateX(14px);transition:opacity .28s,transform .28s} .points p.la{opacity:1;transform:none}
+.points i{width:17px;height:17px;border-radius:50%;border:2.5px solid var(--violet);flex:none;display:grid;place-items:center} .points i.mi{background:linear-gradient(90deg,var(--violet) 50%,transparent 50%)} .points i.sait{border-color:var(--juste);background:var(--juste);color:#fff} .points i svg{width:11px;height:11px;stroke-width:4}
+.suite-niveau{flex:none;display:grid;gap:10px;padding-top:8px;opacity:0;transition:opacity .35s} .fini .suite-niveau{opacity:1} .suite-niveau p{font-weight:600;line-height:1.35}
+.mon-examen{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:650;font-size:16px} .mon-examen .champ{width:auto;min-width:150px;margin:0}
+@media (max-height:740px){.points .aussi{display:none}}
+@media (max-height:620px){.mon-examen{display:none} .niveau-la h1{padding-top:0} .points p{font-size:15.5px;padding:1.5px 0} .points h2{padding:5px 0 2px} .route{margin:8px 0 26px} .suite-niveau p{font-size:16px}}
+@media (max-height:540px){.route{display:none}}
+@media (prefers-reduced-motion:reduce){.points p,.suite-niveau,.route i,.route .toi{transition:none}}
+
+.verdict .appris{font-weight:700;color:var(--violet)}
+
 /* choix de départ */
 .trois{display:grid;gap:12px;margin-top:auto;padding-top:12px}
 .option{min-height:72px;text-align:left;border:2px solid var(--trait);background:var(--papier);border-radius:var(--r);padding:12px 16px;font-weight:700;font-size:18px}
@@ -185,7 +204,10 @@ h1{font-size:27px;line-height:1.15;font-weight:750;letter-spacing:-.01em;text-wr
 .cote{position:absolute;left:10px;top:8px;font-size:13px;font-weight:700;color:#E9E4DA;pointer-events:none}.cote.dos{left:auto;right:10px}
 .modele:has(.cote)::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px solid var(--papier);z-index:1;pointer-events:none}
 .bouge::before,.tient::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;background:#cf3f30}.tient::before{background:#7fb0d2}
-.reponses.multi{grid-template-columns:1fr 1fr;padding-bottom:10px}.reponses.multi .rep{min-height:64px;font-size:16px;justify-content:center;text-align:center;hyphens:auto}
+.reponses.multi{grid-template-columns:1fr 1fr;padding-bottom:10px}.reponses.multi .rep{min-height:64px;font-size:16px;justify-content:center;text-align:center}
+/* Pas de césure automatique : elle écrivait « ge-nou ». Un mot trop long pour sa case, et seulement lui, passe à la ligne. */
+.reponses.multi .rep,.liste.deux .option,.etape b{overflow-wrap:anywhere}
+@media (max-height:620px){.reponses.multi{gap:6px;padding-bottom:8px}.reponses.multi .rep{min-height:48px;padding:4px 8px;font-size:15px;line-height:1.15}.reponses.multi~.gros{min-height:52px}.compte-multi{padding-bottom:6px}}
 .compte-multi{flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;color:var(--gris);font-weight:600}
 .rep.oubliee{border-style:dashed}
 .zones .theme{background:var(--lilas);border-color:transparent}
@@ -207,7 +229,7 @@ h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris)
 .point-cle[aria-pressed=true]{border-left-color:var(--violet)} .point-cle>b{font-size:18px;line-height:1.25} .point-cle small{display:block;font-size:14.5px;font-weight:500;color:var(--gris)} .point-cle i{font-style:normal;font-weight:650} .point-cle .dit{font-weight:650;color:var(--violet)} .point-cle .gestes{display:grid}
 .sources{padding:6px 4px 10px 12px;color:var(--gris);font-size:14.5px} .sources summary{min-height:44px;display:flex;align-items:center;font-weight:650;font-size:15px} .sources a{display:flex;align-items:center;min-height:44px;color:var(--gris);line-height:1.3}
 .schema .courbe.terre{stroke:#b9563d}
-.liste.deux{grid-template-columns:1fr 1fr} .liste.deux .rubrique{grid-column:1/-1} .liste.deux .option{hyphens:auto;min-height:64px}
+.liste.deux{grid-template-columns:1fr 1fr} .liste.deux .rubrique{grid-column:1/-1} .liste.deux .option{min-height:64px}
 .liste{grid-auto-rows:max-content} .liste.deux .large{grid-column:1/-1} .liste .du{color:var(--violet)}
 .preuve{flex:1;display:grid;align-content:center;gap:12px;font-size:18px;line-height:1.4} .preuve h1{font-size:32px}
 .preuves{display:flex;justify-content:center;gap:14px;padding:12px 0} .preuves i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:18px;border:2px solid var(--trait);color:var(--gris)} .preuves .plein{background:var(--violet);border-color:var(--violet);color:#fff} .preuves svg{width:24px;height:24px;stroke-width:3.2} .vide{flex:1}
@@ -248,7 +270,7 @@ h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris)
 .scene>.bulle{white-space:pre-line}
 /* fin gestes */
 .bloc .duo{display:grid;min-height:0} .bloc .duo>*{height:auto}   /* les réglages : pas la taille des images d'exos */
-@media (max-width:350px){.etape .sauter{padding:6px 8px;font-size:13px} .etape b{font-size:15px;hyphens:auto}}
+@media (max-width:350px){.etape .sauter{padding:6px 8px;font-size:13px} .etape b{font-size:15px} .liste.deux .option{padding:9px 9px;font-size:15.5px}}
 
 /* ---------- Le jeu ---------- */
 .trois-choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none;margin:14px 0 6px} .trois-choix .option{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-height:84px;padding:9px 2px 8px;font-size:16.5px;line-height:1.15} .trois-choix small{font-size:13.5px;white-space:nowrap} .trois-choix svg{width:26px;height:26px;flex:none;color:var(--violet)} .trois-choix .du{color:var(--violet)}

@@ -15,9 +15,10 @@ const EXO = Object.fromEntries(D.exos.map(x => [x.id, x]));
 const NERF = Object.fromEntries(D.nerfs.nerfs.map(x => [x.id, x])), LOT = Object.fromEntries(D.nerfs.nerfs.flatMap(x => x.lots.map(l => [l.m[0], { ...l, nf: x.id }])));
 const VUE = Object.fromEntries(D.vues.map(v => [v.id, v]));
 const U0 = Object.fromEntries(D.unite0.map(c => [c.id, c]));
-const REGIONS = [["genou", "Genou"], ["hanche", "Hanche"], ["tronc", "Tronc"], ["epaule", "Épaule"], ["coude", "Coude"], ["cheville-pied", "Cheville et pied"], ["poignet-main", "Poignet et main"], ["tete-cou", "Tête et cou"]];
+/* L'ordre du chemin : les jambes, le tronc, les bras, la tête. Une zone entière à la fois, sources dans METHODES.md. */
+const REGIONS = [["genou", "Genou"], ["hanche", "Hanche"], ["cheville-pied", "Cheville et pied"], ["tronc", "Tronc"], ["epaule", "Épaule"], ["coude", "Coude"], ["poignet-main", "Poignet et main"], ["tete-cou", "Tête et cou"]];
 const NOM_REGION = Object.fromEntries([["unite0", "Plans et mots"], ...REGIONS]);
-const OUVERTES = REGIONS.map(x => x[0]);
+const OUVERTES = REGIONS.map(x => x[0]), toutOuvert = () => OUVERTES.length === REGIONS.length;
 const PALIER3 = REGIONS.map(x => x[0]);     // régions où le palier 3 est ouvert
 const MEMBRE = { genou: "bas", hanche: "bas", "cheville-pied": "bas", epaule: "haut", coude: "haut", "poignet-main": "haut", tronc: "axe", "tete-cou": "axe" };
 /* Os et repères proches : même genre, jamais deux qui se recoupent (liste dans data/os.json) */
@@ -128,147 +129,153 @@ const codesProches = code => { const z = code.split(".")[0]; const fam = { genou
 const contraire = c => { const p = D.contraires.find(x => x.includes(c)); return p && p.find(x => x !== c); };
 const vuesDe = n => D.vues.filter(v => v.m.includes(n));
 const nomMvt = c => D.mvt[c].nom;
-const faitPhrase = (n, c) => `${M[n].pl ? D.mvt[c].p : D.mvt[c].s} ${D.mvt[c].c}`;
-const nie = (n, c) => { const v = M[n].pl ? D.mvt[c].p : D.mvt[c].s; return `${/^[aeiouhéèê]/i.test(v) ? "n'" : "ne "}${v} pas ${D.mvt[c].c}`; };
-const quiFont = c => ` ${D.mvt[c].p} ${D.mvt[c].c}`;
-const leMuscle = n => M[n].art + min1(M[n].nom).replace(/\b(c1|c2)\b/g, x => x.toUpperCase());
+/* « du même côté que lui » : « qu'eux » au pluriel, et rien pour un muscle posé au milieu du corps (diaphragme, plancher pelvien). */
+const MILIEU = [14, 16], cote = (t, pl, milieu) => milieu ? t.replace(/ du (même côté que lui|côté opposé)$/, "") : pl ? t.replace("que lui", "qu'eux") : t;
+const faitPhrase = (n, c) => cote(`${M[n].pl ? D.mvt[c].p : D.mvt[c].s} ${D.mvt[c].c}`, M[n].pl, MILIEU.includes(n));
+const quiFont = c => cote(` ${D.mvt[c].p} ${D.mvt[c].c}`, true);
+const LES_DEUX = { 3: "les muscles long du cou et long de la tête", 69: "l'obturateur interne et les jumeaux", 99: "le court fléchisseur et l'adducteur de l'hallux", 101: "le carré plantaire et les lombricaux du pied" };   // deux muscles sur une même fiche
+const leMuscle = n => LES_DEUX[n] || M[n].art + min1(M[n].nom).replace(/\b(c1|c2)\b/g, x => x.toUpperCase());
+/* Bien poser une question (METHODES.md) : une phrase entière avec un verbe, un sujet nommé, une seule idée. Jamais « ça », « il » ou « lequel » sans dire de quoi on parle. */
+const quiFait = c => `${D.mvt[c].s} ${D.mvt[c].c}`, neFait = c => `${/^[aeiouéèê]/.test(D.mvt[c].s) ? "n'" : "ne "}${D.mvt[c].s} pas ${D.mvt[c].c}`, ceMuscle = n => M[n].pl ? "ces muscles" : "ce muscle", queFait = n => `que ${M[n].pl ? "font" : "fait"} ${leMuscle(n)}`, actionDe = n => "l'action " + contracte(leMuscle(n));
+const NOM_PARLANT = /fléchisseur|extenseur|adducteur|abducteur|pronateur|supinateur|élévateur/i;   // ces noms donnent la réponse : on montre le muscle sans le nommer
+const nomExo = x => EXO[x].nom.replace(" : ", ", "), pluriel = s => /^(Vertèbres|Côtes|Os cunéiformes|Os du carpe|Métatarsiens|Métacarpiens|Phalanges)/.test(s), ceLien = a => /^Tendon/.test(ART[a].nom) ? "ce tendon" : "ce ligament";
 const planDe = c => D.mvt[c].plan;
-const enPlan = p => p === "Soutien" ? "en soutien" : p === "3 plans" ? "dans les 3 plans" : "dans le plan " + p.toLowerCase();
+const enPlan = p => p === "Soutien" ? "en soutien" : p === "3 plans" ? "dans les 3 plans" : "dans le plan " + p.toLowerCase(), auPlan = c => planDe(c) === "Soutien" ? "" : ", " + enPlan(planDe(c));   // gainer, inspirer : pas de plan à dire
 
 // Chaque type : bassin(f, version) -> { bon, faux[], ... } ou null si on n'a pas de quoi faire une vraie question.
 const TYPES = {
   touche: { pour: ["nom"], bassin: f => { const v = vuesDe(f.n).filter(v => v.m.length >= 2); return v.length ? { vues: v, faux: [] } : null; },
     pose: (f, b, r) => { const v = un(b.vues, r); return { q: `Touche ${leMuscle(f.n)}`, dessin: { vue: v.id, mode: "touche", n: f.n }, choix: v.m.map(n => ({ v: n })), bon: f.n, sem: { g: "muscle", n: f.n } }; } },
   quiest: { pour: ["nom"], bassin: f => ({ faux: voisins(f.n), min: 3 }),
-    pose: (f, b, r) => { const v = un(vuesDe(f.n), r); return { q: "C'est quel muscle ?", dessin: { vue: v.id, mode: "montre", n: f.n }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "muscle", n: f.n } }; } },
+    pose: (f, b, r) => { const v = un(vuesDe(f.n), r); return { q: "Quel muscle est montré ici ?", dessin: { vue: v.id, mode: "montre", n: f.n }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "muscle", n: f.n } }; } },
   ecris: { pour: ["nom"], palier: 2, bassin: () => ({ faux: [] }),
     pose: (f, b, r) => { const v = un(vuesDe(f.n), r); return { q: "Écris le nom de ce muscle", dessin: { vue: v.id, mode: "montre", n: f.n }, ecrire: true, choix: [], bon: f.n, sem: { g: "muscle", n: f.n } }; } },
   quoi: { pour: ["act", "sec"], bassin: (f, v) => ({ faux: codesProches(f.code).filter(c => fait(f.n, c, v) === "non"), min: 3 }),
     pose: (f, b, r) => { const inv = contraire(f.code), z = f.code.split(".")[0]; const fx = prendre(b.faux, 3, c => (c === inv ? 6 : 0) + (c.split(".")[0] === z ? 3 : 0), r);
-      return { q: `${M[f.n].nom} : ${M[f.n].pl ? "ils font" : "il fait"} quoi ?`, dessin: { vue: vuesDe(f.n)[0].id, mode: "montre", n: f.n }, ...choixDe([f.code, ...fx].map(c => ({ v: c, x: nomMvt(c), plan: planDe(c) })), f.code, r), sem: { g: "mvt", n: f.n } }; } },
+      return { q: `Quelle est ${NOM_PARLANT.test(M[f.n].nom) ? `l'action ${M[f.n].pl ? "des muscles montrés" : "du muscle montré"} ici` : actionDe(f.n)} ?`, dessin: { vue: vuesDe(f.n)[0].id, mode: "montre", n: f.n }, ...choixDe([f.code, ...fx].map(c => ({ v: c, x: nomMvt(c), plan: planDe(c) })), f.code, r), sem: { g: "mvt", n: f.n } }; } },
   // Déduis : avant la fiche, trouver le mouvement à partir du trajet. Posée seulement par une leçon, jamais au hasard.
   deduis: { pour: ["act"], seul: true, bassin: (f, v) => PLANS.includes(planDe(f.code)) ? TYPES.quoi.bassin(f, v) : null,
-    pose: (f, b, r, v) => { const q = TYPES.quoi.pose(f, b, r); return { ...q, q: `D'après ${M[f.n].pl ? "leur" : "son"} trajet, ${M[f.n].pl ? "ils font" : "il fait"} quoi ?`, trace: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)] }; } },
+    pose: (f, b, r, v) => { const q = TYPES.quoi.pose(f, b, r); return { ...q, q: `D'après ${M[f.n].pl ? "leur" : "son"} trajet, quelle est l'action de ${ceMuscle(f.n)} ?`, trace: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)] }; } },
   qui: { pour: ["act", "sec"], bassin: (f, v) => ({ faux: voisins(f.n).filter(k => fait(k, f.code, v) === "non"), min: 3 }),
-    pose: (f, b, r) => ({ q: "Quel muscle fait ça ?", carte: { x: nomMvt(f.code), plan: planDe(f.code) }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "fait", code: f.code } }) },
+    pose: (f, b, r) => ({ q: `Quel muscle ${quiFait(f.code)} ?`, carte: { x: nomMvt(f.code), plan: planDe(f.code) }, ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "fait", code: f.code } }) },
   vf: { pour: ["act", "sec"], bassin: (f, v) => { const inv = contraire(f.code); const faux = inv && fait(f.n, inv, v) === "non" ? [inv] : codesProches(f.code).filter(c => fait(f.n, c, v) === "non" && c.split(".")[0] === f.code.split(".")[0]); return faux.length ? { faux, min: 1 } : null; },
     pose: (f, b, r) => { const vrai = r() < .5, c = vrai ? f.code : un(b.faux, r); return { q: "Vrai ou faux ?", phrase: `${maj(leMuscle(f.n))} ${faitPhrase(f.n, c)}.`, choix: [{ v: true, x: "Vrai" }, { v: false, x: "Faux" }], bon: vrai, sem: { g: "vf", n: f.n, code: c } }; } },
   intrus: { pour: ["act", "sec"], bassin: (f, v) => { const oui = voisins(f.n).filter(k => fait(k, f.code, v) === "oui"), non = voisins(f.n).filter(k => fait(k, f.code, v) === "non"); return oui.length >= 2 && non.length ? { oui, faux: non, min: 1 } : null; },
-    pose: (f, b, r) => { const o = prendre(b.oui, 2, k => pres(f.n, k), r), x = prendre(b.faux, 1, k => pres(f.n, k), r)[0]; const v = D.mvt[f.code];
-      return { q: `Trouve l'intrus : lequel ${/^[aeiouéè]/.test(v.s) ? "n'" : "ne "}${v.s} pas ${v.c} ?`, carte: { x: nomMvt(f.code), plan: planDe(f.code) }, ...choixDe([f.n, ...o, x].map(k => ({ v: k, x: M[k].nom })), x, r), sem: { g: "intrus", code: f.code } }; } },
+    pose: (f, b, r) => { const o = prendre(b.oui, 2, k => pres(f.n, k), r), x = prendre(b.faux, 1, k => pres(f.n, k), r)[0];
+      return { q: `Trouve l'intrus : quel muscle ${neFait(f.code)} ?`, carte: { x: nomMvt(f.code), plan: planDe(f.code) }, ...choixDe([f.n, ...o, x].map(k => ({ v: k, x: M[k].nom })), x, r), sem: { g: "intrus", code: f.code } }; } },
   plan: { pour: ["act", "sec"], bassin: f => PLANS.includes(planDe(f.code)) ? { faux: PLANS.filter(p => p !== planDe(f.code)), min: 2 } : null,
-    pose: (f, b) => ({ q: "C'est dans quel plan ?", carte: { x: nomMvt(f.code), s: M[f.n].nom }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: planDe(f.code), sem: { g: "planMvt", code: f.code } }) },
+    pose: (f, b) => ({ q: "Dans quel plan se fait ce mouvement ?", carte: { x: nomMvt(f.code), s: M[f.n].nom }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: planDe(f.code), sem: { g: "planMvt", code: f.code } }) },
   ou: { pour: ["ins", "ter"], bassin: f => ({ faux: voisins(f.n).filter(k => attacheFausse(f.n, k, f.k)), min: 3 }),
     pose: (f, b, r, v) => { const bonT = texteAttache(f.n, f.k, v), autre = f.k === "ins" ? "ter" : "ins", vus = new Set([bonT]); let l = [];
       const soi = texteAttache(f.n, autre, v); if (separe(lieuxDe(f.n, f.k), lieuxDe(f.n, autre)) && r() < .6) { l.push({ v: `${f.n}.${autre}`, x: soi }); vus.add(soi); }
       for (const k of prendre(b.faux, 40, k => pres(f.n, k) - Math.abs(texteAttache(k, f.k, v).length - bonT.length) / 10, r)) { const t = texteAttache(k, f.k, v); if (l.length < 3 && !vus.has(t)) { vus.add(t); l.push({ v: `${k}.${f.k}`, x: t }); } }
       if (l.length < 3) return null;
-      return { q: `Où est ${M[f.n].pl ? "leur" : f.k === "ins" ? "son" : "sa"} ${f.k === "ins" ? "insertion (origine)" : "terminaison"} ?`, carte: { x: M[f.n].nom }, ...choixDe([{ v: `${f.n}.${f.k}`, x: bonT }, ...l], `${f.n}.${f.k}`, r), sem: { g: "attache", n: f.n, champ: f.k } }; } },
+      return { q: `Où est ${f.k === "ins" ? "l'insertion (origine)" : "la terminaison"} de ${ceMuscle(f.n)} ?`, carte: { x: M[f.n].nom }, ...choixDe([{ v: `${f.n}.${f.k}`, x: bonT }, ...l], `${f.n}.${f.k}`, r), sem: { g: "attache", n: f.n, champ: f.k } }; } },
   trajet: { pour: ["ins", "ter"], bassin: f => ({ faux: voisins(f.n).filter(k => attacheFausse(f.n, k, "ins") || attacheFausse(f.n, k, "ter")), min: 3 }),
-    pose: (f, b, r, v) => ({ q: "Quel muscle fait ce trajet ?", trajet: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)], ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "trajet", n: f.n } }) },
+    pose: (f, b, r, v) => ({ q: "Quel muscle s'attache à ces deux endroits ?", trajet: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)], ...choixNoms(f.n, prendre(b.faux, 3, k => pres(f.n, k), r), r), sem: { g: "trajet", n: f.n } }) },
   relie: { pour: ["ins", "ter"], bassin: f => { const l = voisins(f.n).filter(k => attacheFausse(f.n, k, "ins") && attacheFausse(f.n, k, "ter") && separe(lieuxDe(k, "ins"), lieuxDe(f.n, "ins"))); return l.length >= 2 ? { faux: l, min: 2 } : null; },
     pose: (f, b, r, v) => { const l = [f.n]; for (const k of prendre(b.faux, 40, k => pres(f.n, k), r)) if (l.length < 3 && l.every(x => separe(lieuxDe(x, "ins"), lieuxDe(k, "ins")) && separe(lieuxDe(x, "ter"), lieuxDe(k, "ter")))) l.push(k);
       if (l.length < 3) return null;
-      return { q: "Relie l'insertion à la terminaison", relie: { g: melange(l, r).map(n => ({ v: n, x: texteAttache(n, "ins", v), s: M[n].nom })), d: melange(l, r).map(n => ({ v: n, x: texteAttache(n, "ter", v) })) }, choix: [], bon: f.n, sem: { g: "relie" } }; } },
+      return { q: "Relie chaque insertion (origine) à sa terminaison", relie: { g: melange(l, r).map(n => ({ v: n, x: texteAttache(n, "ins", v), s: M[n].nom })), d: melange(l, r).map(n => ({ v: n, x: texteAttache(n, "ter", v) })) }, choix: [], bon: f.n, sem: { g: "relie" } }; } },
   /* os */
   osQuoi: { pour: ["os"], bassin: f => ({ faux: autresOs(f.o), min: 3 }),
-    pose: (f, b, r) => ({ q: OS[f.o].type === "os" ? "C'est quel os ?" : "C'est quel endroit ?", dessin: { vue: OS[f.o].vue, mode: "point", points: OS[f.o].points, os: f.o }, ...choixDe([f.o, ...prendre(b.faux, 3, k => presOs(f.o, k), r)].map(k => ({ v: k, x: OS[k].nom })), f.o, r), sem: { g: "os", o: f.o } }) },
+    pose: (f, b, r) => ({ q: OS[f.o].type !== "os" ? "Comment s'appelle cet endroit ?" : pluriel(OS[f.o].nom) ? "Quels os sont montrés ici ?" : "Quel os est montré ici ?", dessin: { vue: OS[f.o].vue, mode: "point", points: OS[f.o].points, os: f.o }, ...choixDe([f.o, ...prendre(b.faux, 3, k => presOs(f.o, k), r)].map(k => ({ v: k, x: OS[k].nom })), f.o, r), sem: { g: "os", o: f.o } }) },
   osDit: { pour: ["os"], bassin: f => ({ faux: autresOs(f.o), min: 3 }),
-    pose: (f, b, r) => ({ q: "C'est quoi ?", phrase: OS[f.o].fait, ...choixDe([f.o, ...prendre(b.faux, 3, k => presOs(f.o, k), r)].map(k => ({ v: k, x: OS[k].nom })), f.o, r), sem: { g: "os", o: f.o } }) },
+    pose: (f, b, r) => ({ q: OS[f.o].type !== "os" ? "De quel endroit s'agit-il ?" : pluriel(OS[f.o].nom) ? "De quels os s'agit-il ?" : "De quel os s'agit-il ?", phrase: OS[f.o].fait, ...choixDe([f.o, ...prendre(b.faux, 3, k => presOs(f.o, k), r)].map(k => ({ v: k, x: OS[k].nom })), f.o, r), sem: { g: "os", o: f.o } }) },
   osSur: { pour: ["os"], bassin: f => OS[f.o].os && !/tibia|fémur|fibula|scapula|humérus|ulna|radius|sternum/i.test(OS[f.o].nom) ? { faux: OS_SEULS.filter(x => x !== OS[f.o].os && !(f.o === "ligne-nucale" && x === "temporal")), min: 3 } : null,   // la ligne nucale file jusqu'au bord de l'os temporal
-    pose: (f, b, r) => ({ q: "C'est sur quel os ?", carte: { x: OS[f.o].nom }, ...choixDe([OS[f.o].os, ...prendre(b.faux, 3, k => presOs(OS[f.o].os, k), r)].map(k => ({ v: k, x: OS[k].nom })), OS[f.o].os, r), sem: { g: "osSur", o: f.o } }) },
+    pose: (f, b, r) => ({ q: "Sur quel os se trouve ce repère ?", carte: { x: OS[f.o].nom }, ...choixDe([OS[f.o].os, ...prendre(b.faux, 3, k => presOs(OS[f.o].os, k), r)].map(k => ({ v: k, x: OS[k].nom })), OS[f.o].os, r), sem: { g: "osSur", o: f.o } }) },
   /* articulations */
-  artQuoi: { pour: ["art"], bassin: f => ART[f.a].trois ? { faux: autresArts(f.a), min: 3 } : null, pose: (f, b, r) => poseArt(f, b, r, { q: "C'est quelle articulation ?", dessin: imageArt(f.a) }) },
-  artDit: { pour: ["art"], bassin: f => ({ faux: autresArts(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "C'est quelle articulation ?", phrase: ART[f.a].fait }) },
+  artQuoi: { pour: ["art"], bassin: f => ART[f.a].trois ? { faux: autresArts(f.a), min: 3 } : null, pose: (f, b, r) => poseArt(f, b, r, { q: "Quelle articulation est montrée ici ?", dessin: imageArt(f.a) }) },
+  artDit: { pour: ["art"], bassin: f => ({ faux: autresArts(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "De quelle articulation s'agit-il ?", phrase: ART[f.a].fait }) },
   artOs: { pour: ["art"], bassin: f => ({ faux: autresArts(f.a).filter(k => ART[k].entre !== ART[f.a].entre), min: 3 }),
-    pose: (f, b, r) => ({ q: "Qu'est-ce qui se rejoint ici ?", carte: { x: ART[f.a].nom }, ...choixDe([f.a, ...prendre(b.faux, 3, k => presArts(f.a, k), r)].map(k => ({ v: k, x: ART[k].entre })), f.a, r), sem: { g: "art", a: f.a } }) },
+    pose: (f, b, r) => ({ ...(ART[f.a].trois ? { q: "Quels os forment l'articulation montrée ici ?", dessin: imageArt(f.a) } : { q: "Quels os forment cette articulation ?" }), carte: { x: ART[f.a].nom }, ...choixDe([f.a, ...prendre(b.faux, 3, k => presArts(f.a, k), r)].map(k => ({ v: k, x: ART[k].entre })), f.a, r), sem: { g: "art", a: f.a } }) },
   artForme: { pour: ["artforme"], bassin: f => ({ faux: Object.keys(FORMES).filter(k => k !== ART[f.a].forme), min: 3 }),
-    pose: (f, b, r) => ({ q: "C'est quel type d'articulation ?", carte: { x: ART[f.a].nom }, ...choixDe([ART[f.a].forme, ...melange(b.faux, r).slice(0, 3)].map(k => ({ v: k, x: FORMES[k] })), ART[f.a].forme, r), sem: { g: "artForme", a: f.a } }) },
+    pose: (f, b, r) => ({ q: "De quel type est cette articulation ?", carte: { x: ART[f.a].nom }, ...choixDe([ART[f.a].forme, ...melange(b.faux, r).slice(0, 3)].map(k => ({ v: k, x: FORMES[k] })), ART[f.a].forme, r), sem: { g: "artForme", a: f.a } }) },
   /* ligaments, tendons, ménisques */
-  ligQuoi: { pour: ["lig"], bassin: f => ART[f.a].trois ? { faux: autresArts(f.a), min: 3 } : null, pose: (f, b, r) => poseArt(f, b, r, { q: "C'est quoi, en violet ?", dessin: imageArt(f.a) }) },
-  ligDit: { pour: ["lig"], bassin: f => ({ faux: autresArts(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "C'est quoi ?", phrase: ART[f.a].fait }) },
+  ligQuoi: { pour: ["lig"], bassin: f => ART[f.a].trois ? { faux: autresArts(f.a), min: 3 } : null, pose: (f, b, r) => poseArt(f, b, r, { q: "Comment s'appelle la partie en violet ?", dessin: imageArt(f.a) }) },
+  ligDit: { pour: ["lig"], bassin: f => ({ faux: autresArts(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "Quelle partie est décrite ici ?", phrase: ART[f.a].fait }) },
   ligOu: { pour: ["ligtrajet"], bassin: f => ({ faux: autresTrajets(f.a), min: 3 }),
-    pose: (f, b, r) => ({ q: "Il va d'où à où ?", carte: { x: ART[f.a].nom }, ...choixDe([f.a, ...prendre(b.faux, 3, k => presArts(f.a, k), r)].map(k => ({ v: k, x: `${ART[k].de} → ${min1Lieu(ART[k].a)}` })), f.a, r), sem: { g: "art", a: f.a } }) },
-  ligTrajet: { pour: ["ligtrajet"], bassin: f => ({ faux: autresTrajets(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "C'est quoi, ce trajet ?", trajet: [ART[f.a].de, ART[f.a].a], mots: ["De", "À"] }) },
+    pose: (f, b, r) => ({ q: `Quels endroits ${ceLien(f.a)} relie-t-il ?`, carte: { x: ART[f.a].nom }, ...choixDe([f.a, ...prendre(b.faux, 3, k => presArts(f.a, k), r)].map(k => ({ v: k, x: `${ART[k].de} → ${min1Lieu(ART[k].a)}` })), f.a, r), sem: { g: "art", a: f.a } }) },
+  ligTrajet: { pour: ["ligtrajet"], bassin: f => ({ faux: autresTrajets(f.a), min: 3 }), pose: (f, b, r) => poseArt(f, b, r, { q: "Qu'est-ce qui relie ces deux endroits ?", trajet: [ART[f.a].de, ART[f.a].a], mots: ["De", "À"] }) },
   /* physiologie */
-  phyMot: { pour: ["phy"], bassin: f => ({ faux: autresPhy(f.ph), min: 3 }), pose: (f, b, r) => ({ q: "C'est quoi ?", carte: { x: PHY[f.ph].nom }, ...choixPhy(f, b, r, "dit") }) },
-  phyDit: { pour: ["phy"], bassin: f => ({ faux: autresPhy(f.ph), min: 3 }), pose: (f, b, r) => ({ q: "Quel est le mot ?", phrase: PHY[f.ph].dit + ".", ...choixPhy(f, b, r, "nom") }) },
+  phyMot: { pour: ["phy"], bassin: f => ({ faux: autresPhy(f.ph), min: 3 }), pose: (f, b, r) => ({ q: "Quelle est la bonne définition ?", carte: { x: PHY[f.ph].nom }, ...choixPhy(f, b, r, "dit") }) },
+  phyDit: { pour: ["phy"], bassin: f => ({ faux: autresPhy(f.ph), min: 3 }), pose: (f, b, r) => ({ q: "Quel mot correspond à cette définition ?", phrase: PHY[f.ph].dit + ".", ...choixPhy(f, b, r, "nom") }) },
   phyFig: { pour: ["phy"], bassin: f => FIG_SANTE[PHY[f.ph].fig?.nom] ? { faux: autresPhy(f.ph).filter(k => PHY[k].fig?.nom === PHY[f.ph].fig.nom), min: 2 } : PHY[f.ph].fig?.nom === "domaines" ? { faux: autresPhy(f.ph).filter(k => PHY[k].fig?.nom === "domaines"), min: 3 } : PHY[f.ph].fig?.nom === "leviers" ? { faux: autresPhy(f.ph).filter(k => PHY[k].fig?.nom === "leviers"), min: 2 } : null,
-    pose: (f, b, r) => FIG_SANTE[PHY[f.ph].fig.nom] ? { q: FIG_SANTE[PHY[f.ph].fig.nom], dessin: { phys: PHY[f.ph].fig.nom, on: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } : PHY[f.ph].fig.nom === "leviers" ? { q: "C'est quel levier ?", dessin: { phys: "leviers", seul: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } : { q: "C'est quoi, en violet ?", dessin: { phys: "domaines", on: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } },
+    pose: (f, b, r) => FIG_SANTE[PHY[f.ph].fig.nom] ? { q: FIG_SANTE[PHY[f.ph].fig.nom], dessin: { phys: PHY[f.ph].fig.nom, on: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } : PHY[f.ph].fig.nom === "leviers" ? { q: "Quel type de levier est-ce ?", dessin: { phys: "leviers", seul: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } : { q: "Qu'est-ce qui est en violet ?", dessin: { phys: "domaines", on: PHY[f.ph].fig.on }, ...choixPhy(f, b, r, "nom") } },
   phyQ: { pour: ["phyq"], bassin: f => ({ faux: PHY[f.ph].q[f.i].faux, min: 2 }), pose: (f, b, r) => { const x = PHY[f.ph].q[f.i]; return { q: x.q, ...choixDe([x.bon, ...melange(x.faux, r).slice(0, 3)].map(k => ({ v: k, x: k })), x.bon, r), sem: { g: "phyq", ph: f.ph, i: f.i } }; } },
   /* mécanique : où le bras de levier du poids est le plus long. Les 3 positions sont mesurées sur le bonhomme (outils/mesure.cjs). */
-  durPose: { pour: ["dur"], bassin: f => ({ faux: [0, 1, 2].filter(i => i !== DUR[f.du].bon) }), pose: (f, b, r) => ({ q: demandeDur(f.du, "long"), dessin: { geste: f.du }, ...choixDur(f.du, r, true), bon: DUR[f.du].bon, sem: { g: "dur", du: f.du } }) },
-  durDit: { pour: ["dur"], bassin: f => ({ faux: [0, 1, 2].filter(i => i !== DUR[f.du].bon) }), pose: (f, b, r) => ({ q: demandeDur(f.du, "long"), dessin: { geste: f.du }, ...choixDur(f.du, r), bon: DUR[f.du].bon, sem: { g: "dur", du: f.du } }) },
-  durMoins: { pour: ["dur"], palier: 2, bassin: f => DUR[f.du].moins === null ? null : { faux: [0, 1, 2].filter(i => i !== DUR[f.du].moins) }, pose: (f, b, r) => ({ q: demandeDur(f.du, "court"), dessin: { geste: f.du }, ...choixDur(f.du, r, r() < .5), bon: DUR[f.du].moins, sem: { g: "durMoins", du: f.du } }) },
-  durLigne: { pour: ["dur"], palier: 2, bassin: () => ({ faux: ["s", "v"] }), pose: (f, b, r) => { const l = melange(["h", "s", "v"], r); return { q: `${DUR[f.du].nom || EXO[f.du].nom} : quelle ligne est le bras de levier, pour ${DUR[f.du].ou} ?`, dessin: { pose: f.du, i: DUR[f.du].l, lignes: l }, choix: l.map((v, i) => ({ v, x: "Ligne " + "ABC"[i] })), bon: "h", sem: { g: "durLigne", du: f.du } }; } },
+  durPose: { pour: ["dur"], bassin: f => ({ faux: [0, 1, 2].filter(i => i !== DUR[f.du].bon) }), pose: (f, b, r) => ({ titre: nomDur(f.du), q: demandeDur(f.du, "long"), dessin: { geste: f.du }, ...choixDur(f.du, r, true), bon: DUR[f.du].bon, sem: { g: "dur", du: f.du } }) },
+  durDit: { pour: ["dur"], bassin: f => ({ faux: [0, 1, 2].filter(i => i !== DUR[f.du].bon) }), pose: (f, b, r) => ({ titre: nomDur(f.du), q: demandeDur(f.du, "long"), dessin: { geste: f.du }, ...choixDur(f.du, r), bon: DUR[f.du].bon, sem: { g: "dur", du: f.du } }) },
+  durMoins: { pour: ["dur"], palier: 2, bassin: f => DUR[f.du].moins === null ? null : { faux: [0, 1, 2].filter(i => i !== DUR[f.du].moins) }, pose: (f, b, r) => ({ titre: nomDur(f.du), q: demandeDur(f.du, "court"), dessin: { geste: f.du }, ...choixDur(f.du, r, r() < .5), bon: DUR[f.du].moins, sem: { g: "durMoins", du: f.du } }) },
+  durLigne: { pour: ["dur"], palier: 2, bassin: () => ({ faux: ["s", "v"] }), pose: (f, b, r) => { const l = melange(["h", "s", "v"], r); return { titre: nomDur(f.du), q: `${nomDur(f.du)} : quelle ligne montre le bras de levier pour ${DUR[f.du].ou} ?`, dessin: { pose: f.du, i: DUR[f.du].l, lignes: l }, choix: l.map((v, i) => ({ v, x: "Ligne " + "ABC"[i] })), bon: "h", sem: { g: "durLigne", du: f.du } }; } },
   calc: { pour: ["calc"], bassin: () => ({ faux: [] }), pose: (f, b, r) => calcul(f.ca, r, false) },
   calcInv: { pour: ["calc"], palier: 2, bassin: () => ({ faux: [] }), pose: (f, b, r) => calcul(f.ca, r, true) },
   /* nerfs */
   nerfQui: { pour: ["nerf"], bassin: f => ({ faux: autresNerfs(f.m), min: 3 }),
-    pose: (f, b, r) => ({ q: `Quel nerf commande ${LOT[f.m].double ? "une partie " + duLot(f.m) : leLot(f.m)} ?`, dessin: imageLots([f.m]), ...choixNerfs(f.nf, prendre(b.faux, 3, k => presNerf(f.m, k), r), r), sem: { g: "nerf", nf: f.nf, m: f.m } }) },
+    pose: (f, b, r) => ({ q: `Quel nerf commande ${LOT[f.m].double ? "une partie " + duLot(f.m) : leLot(f.m)} ?`, ...(LOT[f.m].part ? {} : { dessin: imageLots([f.m]) }), ...choixNerfs(f.nf, prendre(b.faux, 3, k => presNerf(f.m, k), r), r), sem: { g: "nerf", nf: f.nf, m: f.m } }) },
   nerfMuscle: { pour: ["nerf"], bassin: f => NERF[f.nf].vague ? null : { faux: autresLots(f.nf), min: 3 },
-    pose: (f, b, r) => ({ q: `Quel muscle dépend ${duNerf(f.nf)} ?`, ...choixLots(f.m, prendre(b.faux, 3, k => pres(f.m, k), r), r), sem: { g: "nerf", nf: f.nf, m: f.m } }) },
+    pose: (f, b, r) => ({ q: `Quel muscle est commandé par ${NERF[f.nf].le} ?`, ...choixLots(f.m, prendre(b.faux, 3, k => pres(f.m, k), r), r), sem: { g: "nerf", nf: f.nf, m: f.m } }) },
   nerfVu: { pour: ["nerf"], bassin: f => { const l = seulsDe(f.nf); return NERF[f.nf].vague || l.length < 2 || !l.includes(f.m) ? null : { l, faux: Object.keys(NERF).filter(k => l.every(m => autresNerfs(m).includes(k))), min: 3 }; },
-    pose: (f, b, r) => ({ q: "Ces muscles ont le même nerf. Lequel ?", dessin: imageLots(b.l), ...choixNerfs(f.nf, prendre(b.faux, 3, k => presNerf(f.m, k), r), r), sem: { g: "nerfVu", nf: f.nf } }) },
-  nerfIntrus: { pour: ["nerf"], bassin: f => { const oui = NERF[f.nf].lots.map(l => l.m[0]).filter(m => m !== f.m); return NERF[f.nf].vague || oui.length < 2 ? null : { oui, faux: autresLots(f.nf), min: 1 }; },
-    pose: (f, b, r) => { const o = prendre(b.oui, 2, k => pres(f.m, k), r), x = prendre(b.faux, 1, k => pres(f.m, k), r)[0]; return { q: `Trouve l'intrus : lequel ne dépend pas ${duNerf(f.nf)} ?`, ...choixDe([f.m, ...o, x].map(k => ({ v: k, x: nomLot(k) })), x, r), sem: { g: "nerfIntrus", nf: f.nf } }; } },
-  nerfTous: { pour: ["nerf"], seul: true, bassin: f => NERF[f.nf].vague || NERF[f.nf].lots.length < 2 ? null : { oui: NERF[f.nf].lots.map(l => l.m[0]).filter(m => m !== f.m), faux: autresLots(f.nf), min: 4 },
+    pose: (f, b, r) => ({ q: "Quel nerf commande tous ces muscles ?", dessin: imageLots(b.l), ...choixNerfs(f.nf, prendre(b.faux, 3, k => presNerf(f.m, k), r), r), sem: { g: "nerfVu", nf: f.nf } }) },
+  nerfIntrus: { pour: ["nerf"], bassin: f => { const oui = NERF[f.nf].lots.map(l => l.m[0]).filter(m => m !== f.m && !LOT[m].double); return LOT[f.m].double || NERF[f.nf].vague || oui.length < 2 ? null : { oui, faux: autresLots(f.nf), min: 1 }; },
+    pose: (f, b, r) => { const o = prendre(b.oui, 2, k => pres(f.m, k), r), x = prendre(b.faux, 1, k => pres(f.m, k), r)[0]; return { q: `Trouve l'intrus : quel muscle n'est pas commandé par ${NERF[f.nf].le} ?`, ...choixDe([f.m, ...o, x].map(k => ({ v: k, x: nomLot(k) })), x, r), sem: { g: "nerfIntrus", nf: f.nf } }; } },
+  nerfTous: { pour: ["nerf"], seul: true, bassin: f => { const oui = NERF[f.nf].lots.map(l => l.m[0]).filter(m => m !== f.m && !LOT[m].double); return NERF[f.nf].vague || !oui.length ? null : { oui, faux: autresLots(f.nf), min: 4 }; },
     pose: (f, b, r) => { const o = [f.m, ...prendre(b.oui, 2, k => pres(f.m, k), r)], x = prendre(b.faux, 6 - o.length, k => Math.max(...o.map(n => pres(n, k))), r); if (o.length + x.length < 6) return null;
-      return { q: `Touche tous ceux qui dépendent ${duNerf(f.nf)}`, multi: true, choix: melange([...o, ...x], r).map(k => ({ v: k, x: nomLot(k) })), bon: o, sem: { g: "nerfTous", nf: f.nf } }; } },
+      return { q: `Touche tous les muscles commandés par ${NERF[f.nf].le}`, multi: true, choix: melange([...o, ...x], r).map(k => ({ v: k, x: nomLot(k) })), bon: o, sem: { g: "nerfTous", nf: f.nf } }; } },
   nerfRac: { pour: ["nerfrac"], bassin: f => ({ faux: autresRacines(f.nf), min: 3 }),
-    pose: (f, b, r) => ({ q: "Il part de quelles racines ?", carte: { x: NERF[f.nf].nom }, ...choixDe([racines(f.nf), ...prendre(b.faux, 3, k => ecartRac(racN(f.nf), k.split(" à ").map(numRac)) > 10 ? 0 : 5, r)].map(k => ({ v: k, x: k })), racines(f.nf), r), sem: { g: "nerfRac", nf: f.nf } }) },
+    pose: (f, b, r) => ({ q: `De quelles racines ${/^les /.test(NERF[f.nf].le) ? "partent ces nerfs" : "part ce nerf"} ?`, carte: { x: NERF[f.nf].nom }, ...choixDe([racines(f.nf), ...prendre(b.faux, 3, k => ecartRac(racN(f.nf), k.split(" à ").map(numRac)) > 10 ? 0 : 5, r)].map(k => ({ v: k, x: k })), racines(f.nf), r), sem: { g: "nerfRac", nf: f.nf } }) },
   nerfRacQui: { pour: ["nerfrac"], bassin: f => ({ faux: Object.keys(NERF).filter(k => NERF[k].rac && autresRacines(f.nf).includes(racines(k))), min: 3 }),
     pose: (f, b, r) => ({ q: "Quel nerf part de ces racines ?", carte: { x: racines(f.nf) }, ...choixNerfs(f.nf, prendre(b.faux, 3, k => ecartRac(racN(f.nf), racN(k)) > 10 ? 0 : 5, r), r), sem: { g: "nerfRac", nf: f.nf } }) },
   /* Les questions dures, posées seulement quand le fait est déjà bien su (voir ECHELLE). */
   tousQui: { pour: ["act", "sec"], seul: true, bassin: (f, v) => { const l = voisins(f.n), oui = l.filter(k => fait(k, f.code, v) === "oui"), non = l.filter(k => fait(k, f.code, v) === "non"); return oui.length && non.length >= 4 ? { oui, faux: non, min: 4 } : null; },
     pose: (f, b, r) => { const o = [f.n, ...prendre(b.oui, 2, k => pres(f.n, k), r)], x = prendre(b.faux, 6 - o.length, k => pres(f.n, k), r); if (o.length + x.length < 6) return null;
-      return { q: "Touche tous ceux qui font ça", carte: { x: nomMvt(f.code), plan: planDe(f.code) }, multi: true, choix: melange([...o, ...x], r).map(n => ({ v: n, x: M[n].nom })), bon: o, sem: { g: "tousQui", code: f.code } }; } },
+      return { q: `Touche tous les muscles qui${quiFont(f.code)}`, carte: { x: nomMvt(f.code), plan: planDe(f.code) }, multi: true, choix: melange([...o, ...x], r).map(n => ({ v: n, x: M[n].nom })), bon: o, sem: { g: "tousQui", code: f.code } }; } },
   tousFait: { pour: ["act", "sec"], seul: true, bassin: (f, v) => { const oui = Object.keys(D.mvt).filter(c => c !== f.code && fait(f.n, c, v) === "oui"), non = codesProches(f.code).filter(c => fait(f.n, c, v) === "non"); return oui.length && non.length >= 4 ? { oui, faux: non, min: 4 } : null; },
     pose: (f, b, r) => { const o = [f.code, ...melange(b.oui, r).slice(0, 2)], inv = o.map(contraire), x = prendre(b.faux, 6 - o.length, c => inv.includes(c) ? 5 : 0, r); if (o.length + x.length < 6) return null;
-      return { q: `${M[f.n].nom} : touche tout ce qu'${M[f.n].pl ? "ils font" : "il fait"}`, multi: true, choix: melange([...o, ...x], r).map(c => ({ v: c, x: nomMvt(c) })), bon: o, sem: { g: "tousFait", n: f.n } }; } },
+      return { q: `Touche toutes les actions ${contracte(leMuscle(f.n))}`, multi: true, choix: melange([...o, ...x], r).map(c => ({ v: c, x: nomMvt(c) })), bon: o, sem: { g: "tousFait", n: f.n } }; } },
   // écrire le muscle d'après ses deux attaches : seulement si aucun autre muscle ne peut avoir le même trajet
   ecrisTrajet: { pour: ["ins", "ter"], seul: true, bassin: f => D.muscles.every(k => k.n === f.n || attacheFausse(f.n, k.n, "ins") || attacheFausse(f.n, k.n, "ter")) ? { faux: [] } : null,
-    pose: (f, b, r, v) => ({ q: "Écris le nom du muscle qui fait ce trajet", trajet: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)], ecrire: true, choix: [], bon: f.n, sem: { g: "trajet", n: f.n } }) },
+    pose: (f, b, r, v) => ({ q: "Écris le nom du muscle qui s'attache à ces deux endroits", trajet: [texteAttache(f.n, "ins", v), texteAttache(f.n, "ter", v)], ecrire: true, choix: [], bon: f.n, sem: { g: "trajet", n: f.n } }) },
   ecrisMot: { pour: ["os", "lig", "phy", "mot"], seul: true, bassin: f => ecrivable(f) ? { faux: [] } : null,
     pose: f => { const o = { ecrire: true, choix: [], bon: cleMot(f) };
       if (f.k === "os") return { q: OS[f.o].type === "os" ? "Écris le nom de cet os" : "Écris le nom de cet endroit", dessin: { vue: OS[f.o].vue, mode: "point", points: OS[f.o].points, os: f.o }, ...o, sem: { g: "os", o: f.o } };
-      if (f.k === "lig") return { q: "Écris son nom", phrase: ART[f.a].fait, ...o, sem: { g: "art", a: f.a } };
-      return { q: "Écris le mot", phrase: maj(ditMot(f)) + ".", ...o, sem: f.k === "phy" ? { g: "phy", ph: f.ph } : { g: "mot", c: f.c, i: f.i } }; } },
+      if (f.k === "lig") return { q: "Écris le nom de la partie décrite ici", phrase: ART[f.a].fait, ...o, sem: { g: "art", a: f.a } };
+      return { q: "Écris le mot qui correspond à cette définition", phrase: maj(ditMot(f)) + ".", ...o, sem: f.k === "phy" ? { g: "phy", ph: f.ph } : { g: "mot", c: f.c, i: f.i } }; } },
   /* unité 0 */
-  planFig: { pour: ["plan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: f => ({ q: "C'est quel plan ?", dessin: { figure: U0[f.c].figure }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
-  planDit: { pour: ["plan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: (f, b, r) => ({ q: "C'est quel plan ?", phrase: r() < .5 ? U0[f.c].texte : U0[f.c].exemples + ".", choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
-  motPlan: { pour: ["mot"], bassin: f => U0[f.c].plan ? { faux: PLANS, min: 2 } : null, pose: f => ({ q: "C'est dans quel plan ?", carte: { x: U0[f.c].mots[f.i][0] }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
-  motDef: { pour: ["mot"], bassin: f => ({ faux: motsFaux(f), min: 3 }), pose: (f, b, r) => ({ q: "Ça veut dire quoi ?", carte: { x: U0[f.c].mots[f.i][0] }, ...choixMots(f, b, r, 1), sem: { g: "mot", c: f.c, i: f.i } }) },
-  defMot: { pour: ["mot"], bassin: f => ({ faux: motsFaux(f), min: 3 }), pose: (f, b, r) => ({ q: "Quel est le mot ?", phrase: maj(U0[f.c].mots[f.i][1]) + ".", ...choixMots(f, b, r, 0), sem: { g: "mot", c: f.c, i: f.i } }) },
+  planFig: { pour: ["plan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: f => ({ q: "Quel plan est montré ici ?", dessin: { figure: U0[f.c].figure }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
+  planDit: { pour: ["plan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: (f, b, r) => ({ ...(r() < .5 ? { q: "De quel plan s'agit-il ?", phrase: U0[f.c].texte } : { q: "Dans quel plan se font ces exos ?", phrase: U0[f.c].exemples + "." }), choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
+  motPlan: { pour: ["mot"], bassin: f => U0[f.c].plan ? { faux: PLANS, min: 2 } : null, pose: f => ({ q: "Dans quel plan se fait ce mouvement ?", carte: { x: U0[f.c].mots[f.i][0] }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: U0[f.c].plan, sem: { g: "planCarte", c: f.c } }) },
+  motDef: { pour: ["mot"], bassin: f => ({ faux: motsFaux(f), min: 3 }), pose: (f, b, r) => ({ q: U0[f.c].mots[f.i][0].includes(",") ? "Que veulent dire ces mots ?" : "Que veut dire ce mot ?", carte: { x: U0[f.c].mots[f.i][0] }, ...choixMots(f, b, r, 1), sem: { g: "mot", c: f.c, i: f.i } }) },
+  defMot: { pour: ["mot"], bassin: f => ({ faux: motsFaux(f), min: 3 }), pose: (f, b, r) => ({ q: "Quel mot correspond à cette définition ?", phrase: maj(U0[f.c].mots[f.i][1]) + ".", ...choixMots(f, b, r, 0), sem: { g: "mot", c: f.c, i: f.i } }) },
   /* exos à l'envers */
   exoQui: { pour: ["exo"], bassin: f => ({ bons: EXO[f.x].b, faux: pasMoteurs(EXO[f.x]), min: 3 }),
-    pose: (f, b, r) => { const n = un(b.bons.filter(k => M[k].r === f.r).length ? b.bons.filter(k => M[k].r === f.r) : b.bons, r); return { q: EXO[f.x].im ? "Quel muscle travaille le plus ?" : "Quel muscle bouge la charge ?", carte: { x: EXO[f.x].nom }, ...choixNoms(n, prendre(b.faux, 3, k => pres(n, k), r), r), sem: { g: "exo", x: f.x } }; } },
-  // tous ceux qui bougent la charge, parmi 6 : une seule combinaison est juste
+    pose: (f, b, r) => { const n = un(b.bons.filter(k => M[k].r === f.r).length ? b.bons.filter(k => M[k].r === f.r) : b.bons, r); return { q: EXO[f.x].im ? "Quel muscle travaille le plus dans cet exo ?" : "Quel muscle fait le mouvement dans cet exo ?", carte: { x: EXO[f.x].nom }, ...choixNoms(n, prendre(b.faux, 3, k => pres(n, k), r), r), sem: { g: "exo", x: f.x } }; } },
+  // tous ceux qui font le mouvement, parmi 6 : une seule combinaison est juste
   exoTous: { pour: ["exo"], bassin: f => EXO[f.x].b.length >= 2 ? { bons: EXO[f.x].b, faux: pasMoteurs(EXO[f.x]), min: 3 } : null,
-    pose: (f, b, r) => { const o = melange(b.bons, r).slice(0, 3), x = prendre(b.faux, 6 - o.length, k => Math.max(...o.map(n => pres(n, k))), r); return { q: `${EXO[f.x].nom} : touche tous ceux qui ${EXO[f.x].im ? "travaillent le plus" : "bougent la charge"}`, multi: true, choix: melange([...o, ...x], r).map(n => ({ v: n, x: M[n].nom })), bon: o, sem: { g: "exoTous", x: f.x } }; } },
+    pose: (f, b, r) => { const o = melange(b.bons, r).slice(0, 3), x = prendre(b.faux, 6 - o.length, k => Math.max(...o.map(n => pres(n, k))), r); return { titre: nomExo(f.x), q: `${nomExo(f.x)} : touche tous les muscles qui ${EXO[f.x].im ? "travaillent le plus" : "font le mouvement"}`, multi: true, choix: melange([...o, ...x], r).map(n => ({ v: n, x: M[n].nom })), bon: o, sem: { g: "exoTous", x: f.x } }; } },
   exoTient: { pour: ["exo"], bassin: f => !EXO[f.x].im && EXO[f.x].b.length >= 3 && quiTiennent(EXO[f.x]).length ? { bons: quiTiennent(EXO[f.x]), faux: EXO[f.x].b, min: 3 } : null,
-    pose: (f, b, r) => { const n = un(b.bons, r); return { q: "Lequel tient, sans bouger la charge ?", carte: { x: EXO[f.x].nom }, ...choixNoms(n, melange(b.faux, r).slice(0, 3), r), sem: { g: "exoTient", x: f.x } }; } },
+    pose: (f, b, r) => { const n = un(b.bons, r); return { q: "Quel muscle tient la position, sans faire le mouvement ?", carte: { x: EXO[f.x].nom }, ...choixNoms(n, melange(b.faux, r).slice(0, 3), r), sem: { g: "exoTient", x: f.x } }; } },
   exoLequel: { pour: ["exo"], bassin: f => ({ faux: autresExos(f.x), min: 3 }),
-    pose: (f, b, r) => ({ q: EXO[f.x].im ? "Ces muscles travaillent le plus. C'est quel exo ?" : "Ces muscles bougent la charge. C'est quel exo ?", dessin: { mode: "exo", x: f.x, seuls: true }, ...choixDe([f.x, ...prendre(b.faux, 3, k => (EXO[k].r === EXO[f.x].r ? 3 : 0) + (MEMBRE[EXO[k].r] === MEMBRE[EXO[f.x].r] ? 2 : 0), r)].map(k => ({ v: k, x: EXO[k].nom })), f.x, r), sem: { g: "exoLequel", x: f.x } }) },
-  exoPlan: { pour: ["exoplan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: f => ({ q: "Surtout dans quel plan ?", carte: { x: EXO[f.x].nom }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: EXO[f.x].plan, sem: { g: "exoPlan", x: f.x } }) },
+    pose: (f, b, r) => ({ q: EXO[f.x].im ? "Dans quel exo ces muscles travaillent-ils le plus ?" : "Dans quel exo ces muscles font-ils le mouvement ?", dessin: { mode: "exo", x: f.x, seuls: true }, ...choixDe([f.x, ...prendre(b.faux, 3, k => (EXO[k].r === EXO[f.x].r ? 3 : 0) + (MEMBRE[EXO[k].r] === MEMBRE[EXO[f.x].r] ? 2 : 0), r)].map(k => ({ v: k, x: EXO[k].nom })), f.x, r), sem: { g: "exoLequel", x: f.x } }) },
+  exoPlan: { pour: ["exoplan"], bassin: () => ({ faux: PLANS, min: 2 }), pose: f => ({ q: "Dans quel plan se fait surtout cet exo ?", carte: { x: EXO[f.x].nom }, choix: PLANS.map(p => ({ v: p, x: p, plan: p })), bon: EXO[f.x].plan, sem: { g: "exoPlan", x: f.x } }) },
   /* la mécanique : le geste est à l'écran, à lui de lire les articulations */
   exoMvt: { pour: ["exomvt"], bassin: f => EXO[f.x].me.c ? { bons: EXO[f.x].me.c, faux: EXO[f.x].me.f, min: 3 } : null,
-    pose: (f, b, r) => { const x = EXO[f.x], c = un(b.bons, r); return { q: `${x.nom}. Quand ${x.me.h}, quel mouvement ?`, dessin: { geste: f.x }, ...choixMvt(c, prendre(b.faux, 3, k => (contraire(k) === c ? 5 : 0) + (b.bons.includes(contraire(k)) ? 2 : 0), r), r), sem: { g: "exoMvt", x: f.x } }; } },
+    pose: (f, b, r) => { const x = EXO[f.x], c = un(b.bons, r); return { titre: nomExo(f.x), q: `${nomExo(f.x)} : quel mouvement fais-tu quand ${x.me.h} ?`, dessin: { geste: f.x }, ...choixMvt(c, prendre(b.faux, 3, k => (contraire(k) === c ? 5 : 0) + (b.bons.includes(contraire(k)) ? 2 : 0), r), r), sem: { g: "exoMvt", x: f.x } }; } },
   exoMvts: { pour: ["exomvt"], bassin: f => (EXO[f.x].me.c || []).length >= 2 ? { bons: EXO[f.x].me.c, faux: EXO[f.x].me.f, min: 3 } : null,
-    pose: (f, b, r) => { const x = EXO[f.x], o = melange(b.bons, r).slice(0, 3), l = prendre(b.faux, 6 - o.length, k => b.bons.includes(contraire(k)) ? 2 : 0, r); if (o.length + l.length < 6) return null; return { q: `${x.nom}, quand ${x.me.h} : touche tous les mouvements`, dessin: { geste: f.x }, multi: true, choix: melange([...o, ...l], r).map(k => ({ v: k, x: nomMvt(k) })), bon: o, sem: { g: "exoMvts", x: f.x } }; } },
+    pose: (f, b, r) => { const x = EXO[f.x], o = melange(b.bons, r).slice(0, 3), l = prendre(b.faux, 6 - o.length, k => b.bons.includes(contraire(k)) ? 2 : 0, r); if (o.length + l.length < 6) return null; return { titre: nomExo(f.x), q: `${nomExo(f.x)} : touche tous les mouvements que tu fais quand ${x.me.h}`, dessin: { geste: f.x }, multi: true, choix: melange([...o, ...l], r).map(k => ({ v: k, x: nomMvt(k) })), bon: o, sem: { g: "exoMvts", x: f.x } }; } },
   exoEmpeche: { pour: ["exomvt"], bassin: f => EXO[f.x].me.e ? { faux: EXO[f.x].me.f, min: 3 } : null,
-    pose: (f, b, r) => { const x = EXO[f.x]; return { q: `${x.nom} : ${leMuscle(x.me.w)} empêche quel mouvement ?`, dessin: { geste: f.x }, ...choixMvt(x.me.e, prendre(b.faux, 3, k => contraire(k) === x.me.e ? 5 : 0, r), r), sem: { g: "exoEmpeche", x: f.x } }; } },
+    pose: (f, b, r) => { const x = EXO[f.x]; return { titre: nomExo(f.x), q: `${nomExo(f.x)} : quel mouvement ${leMuscle(x.me.w)} ${M[x.me.w].pl ? "empêchent-ils" : "empêche-t-il"} ?`, dessin: { geste: f.x }, ...choixMvt(x.me.e, prendre(b.faux, 3, k => contraire(k) === x.me.e ? 5 : 0, r), r), sem: { g: "exoEmpeche", x: f.x } }; } },
   exoForce: { pour: ["exoforce"], bassin: () => ({ faux: Object.keys(FORCES), min: 3 }),
-    pose: (f, b, r) => { const x = EXO[f.x], bas = r() < .6, bon = x.im ? "fixe" : bas ? "long" : "court"; return { q: `${x.nom}. ${x.im ? "Q" : `Quand ${bas ? x.me.b : x.me.h}, q`}ue fait ${leMuscle(x.me.w)} ?`, dessin: { geste: f.x }, choix: melange(Object.keys(FORCES), r).map(k => ({ v: k, x: FORCES[k][0] })), bon, sem: { g: "exoForce", x: f.x } }; } },
+    pose: (f, b, r) => { const x = EXO[f.x], bas = r() < .6, bon = x.im ? "fixe" : bas ? "long" : "court"; return { titre: nomExo(f.x), q: `${nomExo(f.x)} : ${queFait(x.me.w)}${x.im ? "" : ` quand ${bas ? x.me.b : x.me.h}`} ?`, dessin: { geste: f.x }, choix: melange(Object.keys(FORCES), r).map(k => ({ v: k, x: FORCES[k][0] })), bon, sem: { g: "exoForce", x: f.x } }; } },
   exoPoly: { pour: ["exopoly"], bassin: f => ({ faux: D.exos.filter(y => y.me.p === !EXO[f.x].me.p).map(y => y.id), min: 3 }),
-    pose: (f, b, r) => ({ q: EXO[f.x].me.p ? "Lequel est un exo polyarticulaire ?" : "Lequel est un exo d'isolation ?", ...choixDe([f.x, ...prendre(b.faux, 3, k => (EXO[k].r === EXO[f.x].r ? 3 : 0) + (MEMBRE[EXO[k].r] === MEMBRE[EXO[f.x].r] ? 2 : 0), r)].map(k => ({ v: k, x: EXO[k].nom })), f.x, r), sem: { g: "exoPoly", x: f.x } }) },
+    pose: (f, b, r) => ({ q: EXO[f.x].me.p ? "Lequel de ces exos est polyarticulaire ?" : "Lequel de ces exos est un exo d'isolation ?", ...choixDe([f.x, ...prendre(b.faux, 3, k => (EXO[k].r === EXO[f.x].r ? 3 : 0) + (MEMBRE[EXO[k].r] === MEMBRE[EXO[f.x].r] ? 2 : 0), r)].map(k => ({ v: k, x: EXO[k].nom })), f.x, r), sem: { g: "exoPoly", x: f.x } }) },
 };
 /* ---------- Les nerfs ---------- */
 const nomLot = m => LOT[m].nom || M[m].nom, leLot = m => LOT[m].le || leMuscle(m), contracte = s => s.split(" et ").map(x => x.replace(/^les |^des /, "des ").replace(/^le /, "du ").replace(/^l'/, "de l'")).join(" et "), duLot = m => contracte(leLot(m)), duNerf = id => contracte(NERF[id].le);
 const lignee = id => NERF[id].de ? [id, ...lignee(NERF[id].de)] : [id], parents = (a, b) => lignee(a).includes(b) || lignee(b).includes(a);   // le tibial est une branche du sciatique : jamais l'un contre l'autre
 /* Un nerf n'est un mauvais choix que s'il ne commande sûrement pas ce muscle : ni lui, ni sa branche, ni celui d'où il vient, ni un nerf que certains livres citent. Les noms vagues (« rameaux », « petites branches ») ne servent jamais de piège. */
 const pasSonNerf = (m, id) => id !== LOT[m].nf && !NERF[id].vague && ![LOT[m].nf, ...(LOT[m].aussi || [])].some(k => parents(k, id));
-const autresNerfs = m => Object.keys(NERF).filter(k => pasSonNerf(m, k)), autresLots = id => Object.keys(LOT).map(Number).filter(m => !NERF[LOT[m].nf].vague && pasSonNerf(m, id)), seulsDe = id => NERF[id].lots.filter(l => !l.double).map(l => l.m[0]);
+const autresNerfs = m => Object.keys(NERF).filter(k => pasSonNerf(m, k)), autresLots = id => Object.keys(LOT).map(Number).filter(m => !NERF[LOT[m].nf].vague && pasSonNerf(m, id)), seulsDe = id => NERF[id].lots.filter(l => !l.double && !l.part).map(l => l.m[0]);
 const presNerf = (m, id) => Math.max(...NERF[id].lots.map(l => pres(m, l.m[0]))) + (NERF[id].fiche === NERF[LOT[m].nf].fiche ? 3 : 0), imageLots = l => ({ mode: "exo", l: l.flatMap(m => LOT[m].m), seuls: true });
 const choixNerfs = (bon, l, r) => choixDe([bon, ...l].map(k => ({ v: k, x: NERF[k].nom })), bon, r), choixLots = (bon, l, r) => choixDe([bon, ...l].map(k => ({ v: k, x: nomLot(k) })), bon, r);
 /* Les racines : C = cou, T = thorax, L = lombaires, S = sacrum. Deux groupes trop proches ne se font jamais face : les livres varient souvent d'un étage. */
@@ -296,7 +303,7 @@ function pasMoteurs(x) { const cle = sansAccent(x.nom).split(" ").filter(w => w.
 /* Un autre exo n'est un mauvais choix que si la moitié au moins des muscles montrés n'y travaille pas. */
 const autresExos = id => { const x = EXO[id]; return D.exos.filter(y => y.id !== id && x.b.filter(n => !y.b.includes(n) && !y.t.includes(n) && !(y.a || []).includes(n) && !memeRole(n, y)).length * 2 >= x.b.length && !y.nom.includes(x.nom) && !x.nom.includes(y.nom)).map(y => y.id); };
 /* Mécanique : les questions sur un exo, et les calculs. Des nombres ronds, à faire de tête. Aucun mauvais choix n'est égal au bon. */
-const demandeDur = (x, k) => `${DUR[x].nom || EXO[x].nom} : quand le bras de levier du poids est\u2011il le plus ${k} pour ${DUR[x].ou} ?`;   // tiret qui ne se coupe pas
+const nomDur = x => (DUR[x].nom || EXO[x].nom).replace(" : ", ", "), demandeDur = (x, k) => `${nomDur(x)} : quand le bras de levier du poids est\u2011il le plus ${k} pour ${DUR[x].ou} ?`;   // tiret qui ne se coupe pas
 const choixDur = (x, r, images) => ({ choix: melange([0, 1, 2], r).map(i => ({ v: i, x: DUR[x].d[i], ...(images ? { im: { pose: x, i: DUR[x].t[i] } } : {}) })) });
 /* Un nombre et son unité restent sur la même ligne. */
 const colle = s => s.replace(/(\d) (?=(N·m|N|kg|cm|m|newtons?|fois)(?![\wÀ-ÿ]))/g, "$1\u00a0").replace(/ ([×÷]) /g, "\u00a0$1\u00a0"); for (const x of D.meca.notions) x.fait = colle(x.fait); for (const x of D.meca.calculs) x.ex = colle(x.ex); for (const x of D.sante.notions) x.fait = x.fait.replace(/le (15|112|3114)(?!\d)/g, "le\u00a0$1");
@@ -305,14 +312,14 @@ const choixNb = (bon, faux, unite, r) => ({ choix: melange([bon, ...uniq(faux.ma
 const DIX = [40, 50, 60, 80, 100, 120, 150, 200], BALANCES = DIX.flatMap(F => [2, 3, 4, 6, 8].flatMap(a => [2, 3, 4, 6, 8].filter(b => b !== a && F * a % (b * 10) === 0).map(b => [F, a, b]))), BICEPS = [20, 40, 50, 60, 80, 100].flatMap(F => [20, 24, 30].flatMap(D => [3, 4, 5].filter(m => D % m === 0).map(m => [F, D, m])));
 const CALC = {
   moment: (r, inv) => { const F = un(DIX, r), d = un([2, 3, 4, 5, 6], r) / 10, M = +(F * d).toFixed(0), dit = `${F} × ${nb(d)} = ${M} N·m.`, sem = { g: "calc", ca: "moment", F, d, M, inv, dit: inv ? `${M} ÷ ${nb(d)} = ${F} N.` : dit };
-    return inv ? { q: "Combien pèse la charge ?", phrase: `Moment : ${M} N·m\nBras de levier : ${nb(d)} m`, ...choixNb(F, [M, F * 2, F / 2, F * 10], "N", r), sem } : { q: "Quel est le moment ?", phrase: `Charge : ${F} N\nBras de levier : ${nb(d)} m`, ...choixNb(M, [M * 10, M * 2, M / 2, F], "N·m", r), sem }; },
+    return inv ? { q: "Quel est le poids de la charge ?", phrase: `Moment : ${M} N·m\nBras de levier : ${nb(d)} m`, ...choixNb(F, [M, F * 2, F / 2, F * 10], "N", r), sem } : { q: "Quel est le moment de force ?", phrase: `Charge : ${F} N\nBras de levier : ${nb(d)} m`, ...choixNb(M, [M * 10, M * 2, M / 2, F], "N·m", r), sem }; },
   equilibre: (r, inv) => { const [F, a, b] = un(BALANCES, r), P = F * a / b, sem = { g: "calc", ca: "equilibre", F, a: a / 10, b: b / 10, P, inv, dit: `${F} × ${nb(a / 10)} = ${nb(P)} × ${nb(b / 10)}. Les deux côtés sont égaux.` };
-    return inv ? { q: "Quel bras de levier, à droite, pour l'équilibre ?", phrase: `À gauche : ${F} N, bras de levier ${nb(a / 10)} m\nÀ droite : ${nb(P)} N\nSans compter le poids de la planche`, ...choixNb(b / 10, [a / 10, b / 20, b / 5, (a + b) / 10], "m", r), sem } : { q: "Quelle force, à droite, pour l'équilibre ?", phrase: `À gauche : ${F} N, bras de levier ${nb(a / 10)} m\nÀ droite : bras de levier ${nb(b / 10)} m\nSans compter le poids de la planche`, ...choixNb(P, [F, P * 2, P / 2, F + P], "N", r), sem }; },
+    return inv ? { q: "Quel bras de levier faut-il à droite pour l'équilibre ?", phrase: `À gauche : ${F} N, bras de levier ${nb(a / 10)} m\nÀ droite : ${nb(P)} N\nSans compter le poids de la planche`, ...choixNb(b / 10, [a / 10, b / 20, b / 5, (a + b) / 10], "m", r), sem } : { q: "Quelle force faut-il à droite pour l'équilibre ?", phrase: `À gauche : ${F} N, bras de levier ${nb(a / 10)} m\nÀ droite : bras de levier ${nb(b / 10)} m\nSans compter le poids de la planche`, ...choixNb(P, [F, P * 2, P / 2, F + P], "N", r), sem }; },
   muscle: (r, inv) => { const [F, D, m] = un(BICEPS, r), T = F * D / m, sem = { g: "calc", ca: "muscle", F, D, m, T, inv, dit: inv ? `${T} × ${m} ÷ ${D} = ${F} N.` : `${F} × ${D} ÷ ${m} = ${T} N.` };
-    return inv ? { q: "Combien pèse la charge ?", phrase: `Muscle : ${T} N, bras de levier ${m} cm\nCharge : bras de levier ${D} cm\nSans compter le poids du bras`, ...choixNb(F, [T, F * 2, F / 2, T / 2], "N", r), sem } : { q: "Quelle force du muscle pour tenir la charge ?", phrase: `Charge : ${F} N, bras de levier ${D} cm\nMuscle : bras de levier ${m} cm\nSans compter le poids du bras`, ...choixNb(T, [F, T * 2, T / 2, T + F], "N", r), sem }; },
+    return inv ? { q: "Quel est le poids de la charge ?", phrase: `Muscle : ${T} N, bras de levier ${m} cm\nCharge : bras de levier ${D} cm\nSans compter le poids du bras`, ...choixNb(F, [T, F * 2, F / 2, T / 2], "N", r), sem } : { q: "Avec quelle force le muscle doit-il tirer pour tenir la charge ?", phrase: `Charge : ${F} N, bras de levier ${D} cm\nMuscle : bras de levier ${m} cm\nSans compter le poids du bras`, ...choixNb(T, [F, T * 2, T / 2, T + F], "N", r), sem }; },
 };
 const calcul = (ca, r, inv) => { const q = CALC[ca](r, inv); q.phrase = colle(q.phrase); q.sem.dit = colle(q.sem.dit); for (const c of q.choix) c.x = colle(c.x); return q; };
-const FIG_SANTE = { articulation: "La blessure est en violet. C'est quoi ?", guerison: "Quelle étape de la guérison, en violet ?" };
+const FIG_SANTE = { articulation: "Quelle blessure est montrée en violet ?", guerison: "Quelle étape de la guérison est en violet ?" };
 const autresPhy = id => NOTIONS.filter(x => moduleDe(x) === moduleDe(PHY[id]) && x.id !== id && x.dit && !x.a_verifier && !(x.jamais || []).includes(id) && !(PHY[id].jamais || []).includes(x.id)).map(x => x.id);
 const choixPhy = (f, b, r, champ) => ({ ...choixDe([f.ph, ...prendre(b.faux, 3, k => PHY[k].chap === PHY[f.ph].chap ? 6 : 0, r)].map(k => ({ v: k, x: PHY[k][champ] })), f.ph, r), sem: { g: "phy", ph: f.ph } });
 const imageArt = id => ({ mode: "point", os: id });
@@ -362,21 +369,22 @@ function pourquoi(q, rep) {
   const dit = n => { const a = principale(n); return a ? `${maj(leMuscle(n))}, ${M[n].pl ? "eux" : "lui"}, ${faitPhrase(n, a.c[0])}.` : ""; };
   switch (q.sem.g) {
     case "muscle": { const a = principale(f.n); t = a ? `${maj(leMuscle(f.n))} ${faitPhrase(f.n, a.c[0])}.` : `${M[f.n].nom} : ${min1(M[f.n].act[0].t)}.`; if (faux && a && M[rep]) t = `C'était ${leMuscle(f.n)}. Toi, tu as pris ${leMuscle(rep)}.`; break; }
-    case "mvt": case "fait": if (q.t === "deduis") { t = `La terminaison se rapproche de l'insertion. Du coup, ${leMuscle(f.n)} ${faitPhrase(f.n, f.code)}, ${enPlan(planDe(f.code))}.`; break; } t = `${maj(leMuscle(f.n))} ${faitPhrase(f.n, f.code)}, ${enPlan(planDe(f.code))}.`; if (faux && q.sem.g === "fait" && M[rep]) t += " " + dit(rep); break;
-    case "vf": t = fait(f.n, q.sem.code, v) === "oui" ? `Oui : ${leMuscle(f.n)} ${faitPhrase(f.n, q.sem.code)}, ${enPlan(planDe(q.sem.code))}.` : `Non : ${leMuscle(f.n)} ${faitPhrase(f.n, f.code)}.`; break;
+    case "mvt": case "fait": if (q.t === "deduis") { t = `La terminaison se rapproche de l'insertion. Du coup, ${leMuscle(f.n)} ${faitPhrase(f.n, f.code)}${auPlan(f.code)}.`; break; } t = `${maj(leMuscle(f.n))} ${faitPhrase(f.n, f.code)}${auPlan(f.code)}.`; if (faux && q.sem.g === "fait" && M[rep]) t += " " + dit(rep); break;
+    case "vf": { const inv = contraire(q.sem.code);   // il fait le contraire ? c'est ça qu'on dit
+      t = fait(f.n, q.sem.code, v) === "oui" ? `Oui : ${leMuscle(f.n)} ${faitPhrase(f.n, q.sem.code)}${auPlan(q.sem.code)}.` : `Non : ${leMuscle(f.n)} ${faitPhrase(f.n, inv && fait(f.n, inv, v) === "oui" ? inv : f.code)}.`; break; }
     case "intrus": t = `${dit(q.bon)} Les trois autres${quiFont(f.code)}.`.trim(); break;
     case "planMvt": t = `${nomMvt(f.code)} : ${enPlan(planDe(f.code))}.`; break;
     case "attache": t = f.k === "ins" ? `Et ${M[f.n].pl ? "leur" : "sa"} terminaison : ${min1Lieu(texteAttache(f.n, "ter", v))}.` : `Et ${M[f.n].pl ? "leur" : "son"} insertion : ${min1Lieu(texteAttache(f.n, "ins", v))}.`; autre = autreVersion(f.n, f.k, v); break;
-    case "tousQui": t = `Ici, ils sont ${q.bon.length} à faire ça : ${min1(nomMvt(q.sem.code))}.`; break;
+    case "tousQui": t = `Ici, ${q.bon.length} muscles${quiFont(q.sem.code)}${auPlan(q.sem.code)}.`; break;
     case "tousFait": t = `${maj(leMuscle(f.n))} ${M[f.n].pl ? "font" : "fait"} ${q.bon.length} de ces 6 mouvements.`; break;
-    case "trajet": t = `C'est le trajet ${M[f.n].pl ? "des " : M[f.n].art === "le " ? "du " : "de l'"}${min1(M[f.n].nom)}.`; autre = autreVersion(f.n, "ins", v) || autreVersion(f.n, "ter", v); break;
+    case "trajet": t = `Ce sont les deux attaches ${contracte(leMuscle(f.n))}.`; autre = autreVersion(f.n, "ins", v) || autreVersion(f.n, "ter", v); break;
     case "relie": t = `${M[f.n].nom} : ${min1Lieu(texteAttache(f.n, "ins", v))} → ${min1Lieu(texteAttache(f.n, "ter", v))}.`; autre = autreVersion(f.n, f.k, v); break;
     case "os": case "osSur": t = `${OS[f.o].nom} : ${min1(OS[f.o].fait)}`; break;
     case "planCarte": { const c = U0[f.c]; t = f.k === "mot" ? `${c.mots[f.i][0]} : plan ${c.plan.toLowerCase()}, ${min1(c.texte.split(".")[0])}.` : `Plan ${c.plan.toLowerCase()} : ${min1(c.texte)}`; break; }
     case "mot": t = `${U0[f.c].mots[f.i][0]} : ${U0[f.c].mots[f.i][1]}.`; break;
-    case "exo": t = `${EXO[f.x].nom} : ${EXO[f.x].im ? "rien ne bouge. Travaillent le plus" : "la charge bouge grâce à"} : ${EXO[f.x].tb}.`; break;
-    case "exoTous": case "exoLequel": t = `${EXO[f.x].nom}, ceux qui ${EXO[f.x].im ? "travaillent le plus" : "bougent la charge"} : ${EXO[f.x].tb}.`; break;
-    case "exoTient": t = `Ceux qui tiennent : ${EXO[f.x].tt}. Les autres bougent la charge.`; break;
+    case "exo": t = `${nomExo(f.x)}. ${EXO[f.x].im ? "Rien ne bouge. Les muscles qui travaillent le plus" : "Les muscles qui font le mouvement"} : ${EXO[f.x].tb}.`; break;
+    case "exoTous": case "exoLequel": t = `${nomExo(f.x)}. Les muscles qui ${EXO[f.x].im ? "travaillent le plus" : "font le mouvement"} : ${EXO[f.x].tb}.`; break;
+    case "exoTient": t = `Les muscles qui tiennent : ${EXO[f.x].tt}. Les autres font le mouvement.`; break;
     case "art": { const a = ART[f.a]; t = q.t === "artOs" ? `${a.nom} : ${min1(a.entre)}.` : f.k === "ligtrajet" ? `${a.nom} : ${min1Lieu(a.de)} → ${min1Lieu(a.a)}.` : `${a.nom} : ${min1(a.fait)}`; break; }
     case "artForme": { const k = ART[f.a].forme; t = `${FORMES[k]} : ${FORME_DIT[k]}.`; break; }
     case "phy": t = `${PHY[f.ph].nom} : ${min1(PHY[f.ph].dit)}.`; break;
@@ -385,8 +393,8 @@ function pourquoi(q, rep) {
     case "durMoins": { const x = DUR[f.du]; t = `${x.tire} est alors au plus près de ${x.ou}, mesuré à l'horizontale. Le moment est au minimum.`; break; }
     case "durLigne": t = `La ligne ${"ABC"[q.dessin.lignes.indexOf("h")]} : la distance à l'horizontale entre ${DUR[f.du].ou} et ${min1(DUR[f.du].tire)}.`; break;
     case "calc": t = q.sem.dit; break;
-    case "nerf": case "nerfIntrus": case "nerfVu": case "nerfTous": { const x = NERF[f.nf], c = (m, id = LOT[m].nf) => `${maj(leLot(m))} ${plusieurs(m) ? "dépendent" : "dépend"} ${LOT[m].double ? "en partie " : ""}${duNerf(id)}.`;
-      if (q.sem.g === "nerfVu") { const l = x.lots.map(l => min1(nomLot(l.m[0]))); t = `${x.nom} : ${(l.length > 5 ? [...l.slice(0, 4), `et ${l.length - 4} autres`] : l).join(", ").replace(", et ", " et ")}.`; } else if (q.sem.g === "nerfTous") t = `${x.nom} : ici, ils sont ${q.bon.length}.${x.clair ? ` ${x.clair}` : ""}`; else if (q.sem.g === "nerfIntrus") t = `${c(q.bon)} Les trois autres dépendent ${duNerf(f.nf)}.`; else t = c(f.m) + (faux && LOT[rep] ? ` ${c(rep)}` : x.clair ? ` ${x.clair}` : ""); break; }
+    case "nerf": case "nerfIntrus": case "nerfVu": case "nerfTous": { const x = NERF[f.nf], c = (m, id = LOT[m].nf) => `${maj(leLot(m))} ${plusieurs(m) ? "sont commandés" : "est commandé"} ${LOT[m].double ? "en partie " : ""}par ${NERF[id].le}.`;
+      if (q.sem.g === "nerfVu") { const l = x.lots.map(l => min1(nomLot(l.m[0]))); t = `${x.nom} : ${(l.length > 5 ? [...l.slice(0, 4), `et ${l.length - 4} autres`] : l).join(", ").replace(", et ", " et ")}.`; } else if (q.sem.g === "nerfTous") t = `Ici, ${q.bon.length} muscles sont commandés par ${x.le}.${x.clair ? ` ${x.clair}` : ""}`; else if (q.sem.g === "nerfIntrus") t = `${c(q.bon)} Les trois autres sont commandés par ${x.le}.`; else t = c(f.m) + (faux && LOT[rep] ? ` ${c(rep)}` : x.clair ? ` ${x.clair}` : ""); break; }
     case "nerfRac": t = `${NERF[f.nf].nom} : ${racines(f.nf)}. ${LETTRES}`; break;
     case "exoPlan": t = `${EXO[f.x].nom} : surtout ${enPlan(EXO[f.x].plan)}.`; break;
     case "exoMvt": case "exoMvts": { const x = EXO[f.x]; t = `Quand ${x.me.h} : ${gestesDe(x)}.${x.me.b ? ` Quand ${x.me.b}, c'est l'inverse.` : ""}`; break; }
@@ -451,8 +459,8 @@ const NIVEAUX = 5, CHUTE = 2;
 const DURETES = {
   perso: { rang: 1, cran: 0, haut: 3, ecrits: .15, tape: 5, seuil: .7, rev: 25, quiz: 10, dit: "L'essentiel. Quiz courts et plus faciles." },
   bp: { rang: 1, cran: 0, haut: NIVEAUX, ecrits: .3, tape: 10, seuil: .8, rev: 40, quiz: 15, dit: "L'essentiel. Quiz de plus en plus durs." },
-  staps: { rang: 2, cran: 1, haut: NIVEAUX, ecrits: .4, tape: 12, seuil: .85, rev: 50, quiz: 15, dit: "Avec nerfs, physio et santé en détail. Quiz durs." },
-  sante: { rang: 3, cran: 2, haut: NIVEAUX, ecrits: .5, tape: 15, seuil: .9, rev: 60, quiz: 20, dit: "Tout, racines des nerfs comprises. Quiz très durs." },
+  staps: { rang: 2, cran: 1, haut: NIVEAUX, ecrits: .4, tape: 12, seuil: .85, rev: 50, quiz: 15, dit: "Nerfs, physio et santé en plus. Quiz durs." },
+  sante: { rang: 3, cran: 2, haut: NIVEAUX, ecrits: .5, tape: 15, seuil: .9, rev: 60, quiz: 20, dit: "Tout, même les racines des nerfs. Très dur." },
 };
 const durete = e => DURETES[e.reglages.vise] || DURETES.bp;
 /* Le niveau de la question. Raté la dernière fois : pas de cran en plus, on se remet d'aplomb d'abord. */
@@ -520,8 +528,9 @@ function revisionsDues(e, jour, max = revMax(e, jour)) {
 /* ---------- Ce qu'il vise ----------
    Études : jusqu'où aller tout de suite. Licence, master ou santé : chaque région à fond (palier 3 compris) avant la suivante, tant que le temps le permet.
    Métier : par quoi commence le palier 3. Coach ou prépa : les exos. Sinon : les muscles qui restent. */
-const VISES = { bp: "BPJEPS, CQP ou DEUST", staps: "Licence ou master STAPS", sante: "Kiné, ostéo, santé", perso: "Juste pour moi" };
+const VISES = { bp: "BPJEPS, CQP ou DEUST", staps: "Licence ou master STAPS", sante: "Kiné, ostéo, PASS ou LAS", perso: "Juste pour moi" };
 const METIERS = { coach: "Coach sportif", prepa: "Préparateur physique", soin: "Kiné ou autre soignant", eps: "Prof d'EPS", autre: "Autre chose" };
+const METIER_DE = { bp: "coach", staps: "prepa", sante: "soin", perso: "autre" };   // le métier par défaut : une question de moins à l'arrivée, et ça se change dans les réglages
 const MAX_PAR_JOUR = 3;   // au-delà, on repasse aux ★ d'abord
 const aFond = (e, jour) => { const r = resteJours(e, jour); return ["staps", "sante"].includes(e.reglages.vise) && (r <= 0 || (r > 14 && (seancesRestantes(e) + restePalier3(e)) / (r - 14) <= MAX_PAR_JOUR)); };
 
@@ -536,10 +545,11 @@ function etapes(e, { ouvertes = OUVERTES, palier3 = PALIER3, examen = true } = {
   const p3 = r => { const reste = [...D.muscles.filter(m => m.r === r && !star(m)).flatMap(m => [1, 2].map(k => CARTES[`m${m.n}.${k}`])), ...cartesMuscles(r, 3, () => true)], exos = D.exos.filter(x => x.r === r && !x.plus).map(x => CARTES["x." + x.id]), ligs = Object.values(CARTES).filter(c => c.t === "lig" && c.r === r);
     return { r, p: 3, quiz: true, cartes: ["coach", "prepa"].includes(e.reglages.metier) ? [...exos, ...ligs, ...reste] : e.reglages.metier === "soin" ? [...ligs, ...reste, ...exos] : [...reste, ...exos, ...ligs] }; };
   l.push({ r: "unite0", p: 0, cartes: D.unite0.map(c => CARTES["u." + c.id]) });
-  const R = REGIONS.map(x => x[0]).filter(r => ouvertes.includes(r));
-  if (examen) { for (const r of R) l.push(os(r), p1(r), p2(r)); for (const r of R) l.push(p3(r)); }
-  else for (const r of R) l.push(os(r), p1(r), p2(r), p3(r));
-  return l.filter(x => x.cartes.length && (x.p < 3 || palier3.includes(x.r))).map(x => ({ ...x, id: `${x.r}.${x.p}` }));
+  // une région commencée se finit d'abord : si l'ordre change dans une mise à jour, personne ne laisse une région au milieu
+  const finie = x => !aFaire(e, x).length && (!x.quiz || (e.quiz[`${x.r}.${x.p}`] || {}).ok), garde = x => x.cartes.length && (x.p < 3 || palier3.includes(x.r));
+  const R = REGIONS.map(x => x[0]).filter(r => ouvertes.includes(r)).map(r => { const debut = [os(r), p1(r), p2(r)].filter(garde), fin = [p3(r)].filter(garde), tout = examen ? debut : [...debut, ...fin]; return { debut, fin, rang: tout.every(finie) ? 0 : tout.some(x => aFaire(e, x).length < x.cartes.length) ? 1 : 2 }; }).sort((a, b) => a.rang - b.rang);
+  if (examen) l.push(...R.flatMap(x => x.debut), ...R.flatMap(x => x.fin)); else l.push(...R.flatMap(x => [...x.debut, ...x.fin]));
+  return l.map(x => ({ ...x, id: `${x.r}.${x.p}` }));
 }
 const nbNouveaux = c => c.length;
 /* Coupe les cartes qui restent : 4 au plus, en parts égales. Os et unité 0 suivent leurs lots.
@@ -597,7 +607,7 @@ const regionFinie = (e, r) => etapes(e, { ouvertes: [r] }).filter(x => x.r === r
 /* ---------- L'examen blanc : un par semaine, à partir de la moitié du parcours ★, jamais la veille ---------- */
 const TAILLE_EXAMEN = 30, faitsVus = e => Object.keys(e.faits).filter(id => duCorps(id) && e.faits[id].vu !== undefined);
 const moitie = e => seancesRestantes(e) * 2 <= seancesRestantes({ ...e, cartes: {}, quiz: {} });
-function examenDu(e, jour) { const l = e.examens || [], d = l.length ? l[l.length - 1].jour : -Infinity; return resteJours(e, jour) >= 2 && jour - d >= 7 && faitsVus(e).length >= TAILLE_EXAMEN && moitie(e); }
+function examenDu(e, jour) { if (!toutOuvert()) return false; const l = e.examens || [], d = l.length ? l[l.length - 1].jour : -Infinity; return resteJours(e, jour) >= 2 && jour - d >= 7 && faitsVus(e).length >= TAILLE_EXAMEN && moitie(e); }
 // une région après l'autre pour qu'elles y soient toutes ; un même muscle ne revient que s'il n'y a plus rien d'autre
 function faitsExamen(e, r) {
   const cle = id => { const f = FAITS[id]; return sujet(f); }, tas = {}, pris = new Set(), l = [];
@@ -714,7 +724,7 @@ function noterFiche(e, s, jour) {
   else { x.n = Math.min(a.n + 1, ATTENTE.length - 1); x.du = jour + ATTENTE[x.n]; suite = x.n >= PREUVES ? "acquise" : "reste"; }
   l[s.fiche] = x; return suite;
 }
-const OUVERTE = q => q.t !== "phyQ" || !/^(Lequel|Un exemple|Le système aérobie|Les 3 systèmes)/.test(q.q);   // ces questions-là n'ont pas de sens sans leurs choix
+const OUVERTE = q => q.t !== "phyQ" || !/^(Lequel|Laquelle|Quel est l'un|Comparé aux|Quel exemple|Que voit-on|Que se passe-t-il dans la plupart|Qu'est-ce qui n'a pas)/.test(q.q);   // ces questions-là n'ont pas de sens sans leurs choix
 const aCote = s => !s.chemin && ["zone", "theme", "fiche"].includes(s.type);   // ces séances-là mettent la leçon en pause, elles ne la remplacent pas
 function lancerFiche(e, id, jour, r = Math.random) {
   if (e.seance && e.seance.type === "fiche" && e.seance.fiche === id && e.seance.i < e.seance.items.length) return e.seance;
@@ -809,7 +819,7 @@ function nbPlus(e, l) { let n = 0; while (l.length) { const a = lotPlus(e, l); l
 const restePlus = (e, l = PLUS) => durete(e).rang < 2 ? 0 : l.reduce((n, f) => n + nbPlus(e, resteFiche(e, f)), 0);
 /* Les fiches qui tiennent dans le temps qui reste, une fois comptées toutes les leçons du corps. Trop juste : on laisse les dernières pour après les ★, une par une. */
 function plusActifs(e, jour) {
-  if (durete(e).rang < 2) return []; const r = resteJours(e, jour), n = seancesRestantes(e); if (r <= 0 || !n) return PLUS; if (r <= 14) return [];
+  if (durete(e).rang < 2 || !toutOuvert()) return []; const r = resteJours(e, jour), n = seancesRestantes(e); if (r <= 0 || !n) return PLUS; if (r <= 14) return [];
   const place = MAX_PAR_JOUR * (r - 14) - n - restePalier3(e), l = [...PLUS]; if (place < 0) return []; let t = restePlus(e);
   for (const f of [...PLUS].reverse()) { if (t <= place) break; const k = nbPlus(e, resteFiche(e, f)); if (k) { l.splice(l.indexOf(f), 1); t -= k; } }
   return l;
@@ -824,7 +834,7 @@ function prochainPlus(e, actifs = PLUS) {
 /* p = la prochaine étape d'anatomie. On glisse une leçon en plus quand les nerfs et la physio ont pris du retard sur le corps. */
 function plusMaintenant(e, jour, p) {
   const reste = resteJours(e, jour), actifs = plusActifs(e, jour); if (reste > 0 && reste <= 3 || !actifs.length) return null;
-  if (p && (p.type !== "lecon" || p.etape.r === "unite0" || e.plusTour)) return null;
+  if (p && (p.type !== "lecon" || p.etape.r === "unite0" || e.plusTour || !Object.values(e.jours).some(x => x.seances))) return null;   // la toute 1re leçon est sur le corps, comme le bilan du test l'annonce
   const x = prochainPlus(e, actifs); if (!x || !p) return x;
   const zero = { ...e, cartes: {}, quiz: {} }, corps = e => seancesRestantes(e) + restePalier3(e); return restePlus(e, actifs) / restePlus(zero, actifs) > corps(e) / corps(zero) ? x : null;
 }
@@ -906,42 +916,55 @@ function semaineDe(e, jour, n = 1) {
 }
 const jokersRestants = (s, jour) => 2 - ((rattrape(s, jour).jokers || {})[semaine(jour)] || 0);
 
-/* ---------- Le test de départ : 24 questions au plus, il monte ou descend ---------- */
-const NIVEAU = { debut: 1, bases: 2, aise: 3 };
-function faitsTest(region, niv) {
-  if (region === "unite0") return Object.values(FAITS).filter(f => f.r === "unite0" && U0[f.c].lot === niv).map(f => f.id);   // ici niv = 1re, 2e, 3e question : plans et mouvements, puis attaches et côtés, puis bosses et creux
-  const f = Object.values(FAITS).filter(f => f.n && f.r === region);
-  if (niv === 1) return f.filter(x => M[x.n].e && ["nom", "act"].includes(x.k)).map(x => x.id);
-  if (niv === 2) return f.filter(x => M[x.n].e && ["ins", "ter"].includes(x.k)).map(x => x.id);
-  return f.filter(x => x.k === "sec" || (!M[x.n].e && x.k !== "nom")).map(x => x.id);
+/* ---------- Le test de départ : court quand on débute, plus long quand on sait ----------
+   Pour commencer, un muscle que tout le monde connaît. Puis chaque partie du corps : le nom ou l'action d'un muscle ; si c'est juste, une 2e question, plus dure, sur ses attaches.
+   Raté : pas la peine d'insister, on l'apprendra. Rien ou presque de juste après 5 parties : on s'arrête, il débute. De 6 à 20 questions.
+   Personne ne se note soi-même : c'est le test qui dit où on en est. */
+const ZONES = ["unite0", ...REGIONS.map(x => x[0])], TEST = ["depart", "genou", "unite0", ...REGIONS.slice(1).map(x => x[0])];
+const CONNUS = [36, 39, 65, 25, 7];   // biceps, triceps, grand fessier, grand pectoral, droit de l'abdomen
+const TYPES_TEST = { nom: ["quiest"], act: ["qui", "quoi"], ins: ["ou"], ter: ["ou"] };   // jamais de vrai ou faux : une chance sur deux au hasard
+function faitsTest(z, niv) {
+  if (z === "depart") return CONNUS.map(n => `m${n}.nom`);
+  if (z === "unite0") return Object.values(FAITS).filter(f => f.r === "unite0" && U0[f.c].lot === niv).map(f => f.id);   // les plans, puis dire où c'est, puis les bosses et les creux
+  return Object.values(FAITS).filter(f => f.n && f.r === z && M[f.n].e && (niv === 1 ? ["nom", "act"] : ["ins", "ter"]).includes(f.k)).map(f => f.id);
 }
-function testNouveau(profil) { return { profil, niv: NIVEAU[profil], zone: 0, rep: [], enCours: null }; }
-const ZONES = ["unite0", ...REGIONS.map(x => x[0])];
+const testNouveau = () => ({ niv: 1, rep: [], enCours: null });
+const assez = z => z === "depart" ? 1 : z === "unite0" ? 3 : 2, reponsesTest = (t, z) => t.rep.filter(x => x.z === z), zoneVue = (t, z) => { const l = reponsesTest(t, z); return l.length >= assez(z) || l.some(x => !x.ok); };
+const testArret = t => { const l = t.rep.filter(x => x.z !== "depart"); return l.length >= 5 && l.slice(-4).every(x => !x.ok) && l.filter(x => x.ok).length <= 1; };
+const testFait = t => testArret(t) ? 1 : TEST.reduce((n, z) => n + (zoneVue(t, z) ? 1 : reponsesTest(t, z).length / assez(z)), 0) / TEST.length;
 function testQuestion(t, version, r = Math.random) {
-  while (t.zone < ZONES.length) {
-    const z = ZONES[t.zone], ici = t.rep.filter(x => x.z === z), restantes = 24 - t.rep.length, apres = (ZONES.length - 1 - t.zone) * 2;
-    const partage = ici.length === 2 && ici[0].ok !== ici[1].ok;
-    const veut = z === "unite0" ? ici.length < 3 : ici.length < 2 || (partage && restantes - 1 >= apres);
-    if (!veut || restantes <= 0) { t.zone++; continue; }
-    const pris = t.rep.map(x => FAITS[x.f]), l = melange(faitsTest(z, z === "unite0" ? ici.length + 1 : t.niv), r).filter(id => !pris.some(p => p.id === id || (p.n && p.n === FAITS[id].n)));
-    for (const id of l) { const q = poser(id, { r, version, palier: 1 }); if (q && !q.relie) return { ...q, z, niv: t.niv }; }
-    t.zone++;
+  if (testArret(t)) return null;
+  const pris = t.rep.map(x => FAITS[x.f]).filter(Boolean);
+  for (const z of TEST) {
+    if (zoneVue(t, z)) continue;
+    const niv = Math.min(assez(z), reponsesTest(t, z).length + 1);
+    for (const id of melange(faitsTest(z, niv), r)) {
+      const f = FAITS[id]; if (pris.some(p => p.id === id || p.n && p.n === f.n)) continue;
+      for (const type of melange(TYPES_TEST[f.k] || typesPour(f), r)) { const q = poser(id, { r, version, type }); if (q) return { ...q, ...(z === "depart" ? choixNoms(f.n, melange(CONNUS.filter(n => n !== f.n), r).slice(0, 3), r) : {}), z, niv: z === "unite0" ? 1 : niv }; }   // la toute première : des choix très différents, pour partir sur une réussite
+    }
   }
   return null;
 }
-function testRepondre(t, q, ok) { t.rep.push({ z: q.z, f: q.f, niv: q.niv, ok }); t.niv = Math.max(1, Math.min(3, t.niv + (ok ? 1 : -1))); }
+function testRepondre(t, q, ok) { t.rep.push({ z: q.z, f: q.f, niv: q.niv, ok }); }
+/* La note d'une partie : 0 rien, 1 tout juste (les deux questions), entre les deux il en sait un bout. */
 function testBilan(t) {
-  const regions = Object.fromEntries(ZONES.map(z => { const l = t.rep.filter(x => x.z === z), max = l.reduce((s, x) => s + x.niv, 0); return [z, l.length ? l.filter(x => x.ok).reduce((s, x) => s + x.niv, 0) / max : 0]; }));
-  const u = t.rep.filter(x => x.z === "unite0"), ok = u.filter(x => x.ok).length, saute = u.length >= 3 && ok === u.length;
-  const g = t.rep.filter(x => x.z === "genou"), gok = g.filter(x => x.ok).length;
-  const phrase = saute ? `Tu commences ici, par le genou, parce que les plans et les mots, tu les as déjà (${ok} sur ${u.length}). ${gok === g.length ? "Le genou aussi, tu connais : ça va aller vite." : "8 muscles seulement, et tu les sens déjà au squat."}`
-    : `Tu commences ici, par les plans et les mots, parce que ${ok ? `tu en as ${ok} sur ${u.length}` : "tout le reste s'appuie dessus"}. 3 petites leçons, puis le genou.`;
-  return { regions, saute, phrase, justes: t.rep.filter(x => x.ok).map(x => x.f), score: [t.rep.filter(x => x.ok).length, t.rep.length] };
+  const note = z => { const l = reponsesTest(t, z), max = l.reduce((s, x) => s + x.niv, 0), n = max ? l.filter(x => x.ok).reduce((s, x) => s + x.niv, 0) / max : 0; return l.length < assez(z) ? Math.min(n, .5) : n; };
+  const regions = Object.fromEntries(ZONES.map(z => [z, note(z)]));
+  return { regions, moy: ZONES.reduce((s, z) => s + regions[z], 0) / ZONES.length, saute: regions.unite0 === 1, justes: t.rep.filter(x => x.ok).map(x => x.f), rates: t.rep.filter(x => !x.ok).map(x => x.f), score: [t.rep.filter(x => x.ok).length, t.rep.length], arret: testArret(t) };
 }
+/* Ce que le test regarde (les plans et les muscles ★), sur tout son programme : même avec tout juste, il reste du chemin. */
+const partTest = (e, jour) => { const P = programme(e, jour); return P.filter(c => c.r === "unite0" || c.n && M[c.n].e).length / P.length; };
 function testAppliquer(e, t, jour) {
-  const b = testBilan(t); e.test = { fait: jour, regions: b.regions, justes: b.justes, phrase: b.phrase, score: b.score };
+  const b = testBilan(t); e.test = { fait: jour, regions: b.regions, justes: b.justes, rates: b.rates, score: b.score };
   if (b.saute) Object.values(CARTES).filter(c => c.r === "unite0").forEach((c, i) => { e.cartes[c.id] = jour; c.faits.forEach(f => { e.faits[f] = { e: 1, ok: 1, ko: 0, vu: jour, du: jour + 1 + (i % 3) }; }); });
-  return b;
+  return { ...b, part: partTest(e, jour), phrase: debute(e, jour) };
+}
+/* Par quoi il commence, et pourquoi : la vraie prochaine séance, jamais une phrase toute faite. */
+function debute(e, jour) {
+  const s = suivant(e, jour), z = s?.etape?.r;
+  return z === "unite0" ? "Tu commences par les plans et les mots, parce que tout le reste s'appuie dessus. Ensuite, le genou."
+    : s?.type === "saut" ? "Tu commences par un quiz sur le genou, parce que tu as l'air de le connaître. Réussi ? On passe à la suite."
+    : "Tu commences par le genou, parce que les plans et les mots, tu les as déjà. 8 muscles, et tu les sens au squat.";
 }
 
 /* ---------- Où il en est ----------
@@ -972,5 +995,5 @@ function photo(e, jour) { const t = part(e, programme(e, jour)); (e.histo = e.hi
 const etatNeuf = () => ({ v: 1, cree: null, reglages: { version: "livres", examen: "2027-03-30", son: true, vise: null, metier: null }, faits: {}, cartes: {}, quiz: {}, jours: {}, serie: { n: 0, dernier: null, jokers: {} }, points: 0, programme: [], test: null, testEnCours: null, seance: null, examens: [], correction: null, sauts: {}, sacs: {}, lues: {}, histo: {}, pause: null, plusTour: 0, barre: null, jeux: null });
 function etatValide(x) { return !!x && x.v === 1 && ["reglages", "faits", "cartes", "quiz", "jours", "serie"].every(k => x[k] && typeof x[k] === "object") && /^\d{4}-\d\d-\d\d$/.test(x.reglages.examen) && ["cours", "livres"].includes(x.reglages.version); }
 
-racine.Moteur = { DUR, CALCUL, enPlus, plusActifs, avecPlus, restePlus, prochainPlus, suivi, DURETES, durete, enBonus, demande, faitsPour, revMax, seuil, NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu, sansAccent, nomsDe, melange, faut, MEMBRE, RETENU, faitsVus };
+racine.Moteur = { DUR, CALCUL, enPlus, plusActifs, avecPlus, restePlus, prochainPlus, suivi, DURETES, durete, enBonus, demande, faitsPour, revMax, seuil, NERF, LOT, nomLot, leLot, duNerf, racines, listeLots, LETTRES, autresNerfs, autresLots, mecaDe, MECA, FORCES, gestesDe, faitsCarte, ECHELLE, NIVEAUX, niveauDe, poserNiveau, poserTous, ecritJuste, motJuste, indice, nomMot, ecrivable, jumeaux, progres, programme, RAPPELS, PREUVES, passage, acquise, aProuver, fichesDues, lireFiche, noterFiche, min1Lieu, FICHES, FICHE, MATIERES, faitsFiche, sourcesDe, lancerFiche, seanceValide, D, PHY, CHAP, M, OS, ART, FORMES, FORME_DIT, THEMES, themes, lancerTheme, neuvesTheme, autresExos, sujet, EXO, VUE, U0, FAITS, CARTES, REGIONS, NOM_REGION, OUVERTES, PALIER3, TYPES, PLANS, ZONES, MAX_REVISIONS, FENETRE, jourDe, jourISO, semaine, alea, fait, lieux, lieuxDe, separe, attacheFausse, texteAttache, principale, leMuscle, faitPhrase, nomMvt, planDe, enPlan, typesPour, poser, pourquoi, bonneReponse, nomJuste, noter, plafond, ecart, revisionsDues, etapes, lot, nbLecons, aFaire, prochaineEtape, seancesRestantes, restePalier3, aFond, VISES, METIERS, METIER_DE, sautable, sautAuto, objectif, semaineDe, CAPS, examenDu, faitsExamen, TAILLE_EXAMEN, musclesSus, eclat, regionFinie, composer, zones, faitsZone, lancerZone, fermer, trouveMuscle, finirSac, sacDu, gestePossible, A_CACHER, ECARTS, ECARTS_LONGS, suivant, repondre, finir, serieApres, rattrape, jokersRestants, testNouveau, testQuestion, testRepondre, testBilan, testArret, testFait, debute, TEST, testAppliquer, etatNeuf, etatValide, resteJours, estEtoile, maj, min1, min1Lieu, sansAccent, nomsDe, melange, faut, MEMBRE, RETENU, faitsVus };
 })(typeof window !== "undefined" ? window : globalThis);
