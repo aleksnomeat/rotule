@@ -44,7 +44,7 @@ const G = {
   "pompes-des-omoplates": { k: ["cheville", 84, 86], A: { t: -168, c: 12, j: 12, p: 72 }, B: { t: -162, c: 18, j: 18, p: 72 }, ep: [22, 67], main: [22, 92], o: [["l", 4, 94, 96, 94]] },
   "developpe-incline": { k: ["hanche", 56, 70], A: { t: -145, n: -138, b: 62, a: -92, p: 0 }, B: { t: -145, n: -138, b: -84, a: -90, p: 0 }, pied: [82, 91], o: [SOL, ["l", 60, 75, 26, 52], ["l", 44, 64, 44, 94], ["d", "main", 7]] },
   "elevations-frontales": { k: ["cheville", 40, 91], A: { b: 86, a: 86 }, B: { b: 0, a: 0 }, o: [SOL, ["h", "main"]] },
-  "extension-triceps-au-dessus-de-la-tete": { k: ["cheville", 46, 91], A: { b: -80, a: 128 }, B: { b: -80, a: -84 }, o: [SOL, ["h", "main"]] },
+  "extension-triceps-au-dessus-de-la-tete": { k: ["cheville", 46, 91], A: { b: -80, a: 128 }, B: { b: -80, a: 276 }, o: [SOL, ["h", "main"]] },
   "extension-triceps-a-la-poulie": { k: ["cheville", 40, 91], A: { b: 86, a: -30 }, B: { b: 86, a: 84 }, o: [SOL, ["l", 66, 4, 66, 94], ["corde", 66, 6, "main"]] },
   "rotation-externe-de-l-epaule": { v: "d", A: { a: -172 }, B: { a: -40 }, o: [["corde", 4, 40, "main"]] },
   "rotation-interne-de-l-epaule": { v: "d", A: { a: -36 }, B: { a: -172 }, o: [["corde", 97, 40, "main"]] },
@@ -113,9 +113,12 @@ function images(g, n = 8) {
 }
 const f1 = x => +x.toFixed(1), pts = l => l.map(p => p.map(f1).join(",")).join(" ");
 const OU = { genou: ["genou"], hanche: ["hanche"], cheville: ["cheville"], bras: ["epaule"], omoplate: ["epaule"], coude: ["coude"], poignet: ["poignet"], doigts: ["main"], tronc: ["milieu", "cou"], bassin: ["hanche"], cou: ["epaule", "cou"] };
-/* id : l'exo. bouge : les articulations à montrer en violet, vide pendant une question. fige : téléphone réglé sans animation, on montre les deux positions. */
-function svg(id, { bouge = [], fige = false, aria = "" } = {}) {
-  const g = G[id]; if (!g) return ""; const im = images(g), v = g.v || "c", seul = im.length < 2, tour = seul ? im : [...im, ...im.slice(0, -1).reverse()], temps = g.M ? 5 : g.C ? 4.2 : 3.2;
+/* Un cadre carré autour de l'articulation et de la charge, le même pour tout le mouvement : les 3 positions se comparent d'un coup d'œil. */
+function cadre(id, j, p, seule) { const l = (seule === undefined ? images(G[id], 16) : [images(G[id], 16)[seule]]).flatMap(o => [o[j], o[p]]), m = i => { const q = l.map(x => x[i]); return [Math.min(...q), Math.max(...q)]; }, [a, b] = m(0), [c, d] = m(1), t = Math.min(100, seule === undefined ? Math.max(b - a, d - c) + 30 : Math.max(b - a, d - c) * 1.9 + 6), dans = x => Math.max(0, Math.min(100 - t, x)); return [dans((a + b - t) / 2), dans((c + d - t) / 2), t, t].map(f1).join(" "); }
+/* id : l'exo. bouge : les articulations à montrer en violet, vide pendant une question. fige : téléphone réglé sans animation, on montre les deux positions.
+   pose : une seule image du mouvement (0 à 16). j, p : l'articulation et la charge. levier : on trace le bras de levier. lignes : 3 lignes à départager, h à l'horizontale, s le long du segment, v à la verticale. */
+function svg(id, { bouge = [], fige = false, aria = "", pose = null, j, p, levier = false, lignes = null } = {}) {
+  const g = G[id]; if (!g) return ""; const im = pose === null ? images(g) : [images(g, 16)[pose]], v = g.v || "c", seul = im.length < 2, tour = seul ? im : [...im, ...im.slice(0, -1).reverse()], temps = g.M ? 5 : g.C ? 4.2 : 3.2;
   const anim = (attr, val) => seul || fige ? "" : `<animate attributeName="${attr}" values="${tour.map(val).join(";")}" dur="${temps}s" repeatCount="indefinite"/>`;
   const trait = (noms, cl, quel) => { if (!im[0][noms[0]] || noms.some(n => !im[0][n])) return ""; const val = o => pts(noms.map(n => o[n])); return `<polyline class="${cl}" points="${val(quel)}">${anim("points", val)}</polyline>`; };
   const rond = (nom, r, cl, quel, dy = 0) => im[0][nom] ? `<circle class="${cl}" r="${r}" cx="${f1(quel[nom][0])}" cy="${f1(quel[nom][1] + dy)}">${anim("cx", o => f1(o[nom][0]))}${anim("cy", o => f1(o[nom][1] + dy))}</circle>` : "";
@@ -138,8 +141,10 @@ function svg(id, { bouge = [], fige = false, aria = "" } = {}) {
     if (v === "a") return '<line class="objet" x1="4" y1="66" x2="50" y2="66"/><line class="objet" x1="12" y1="66" x2="12" y2="94"/><line class="objet" x1="42" y1="66" x2="42" y2="94"/>' + trait(["coude", "poignet"], "large", quel) + trait(["poignet", "main"], "os gros", quel) + rond("main", 7, "poids", quel) + `<text x="50" y="20">${g.dit}</text>`;
     return trait(["poignet", "main"], "haltere manche", quel) + rond("main", 5.5, "poids", quel) + '<circle class="tete" cx="50" cy="62" r="11"/><text x="50" y="92">ta main droite, vue par toi</text>'; };
   const noms = v === "d" && g.tourne ? (bouge.length ? ["tete"] : []) : [...new Set(bouge.flatMap(c => OU[c.split(".")[0]] || []))].filter(n => im[0][n]), marque = quel => (v === "m" && bouge.length ? ["poignet"] : noms).flatMap(n => [n, n + "2"]).filter(n => im[0][n] && (v !== "c" || !n.endsWith("2") || g.pied2) && !(v === "d" && !g.tourne && n.endsWith("2")) && !(n === "epaule" && g.ep)).map(n => rond(n, 3.6, "joint", quel)).join("") + (g.ep && noms.includes("epaule") ? '<circle class="joint" r="3.6" cx="22" cy="67"/>' : "");
+  const coin = o => [o[p][0], o[j][1]], bras = quel => !levier ? "" : libre(o => pts([coin(o), o[p]]), "fil", quel) + libre(o => pts([o[j], coin(o)]), "levier", quel) + rond(p, 1.6, "bout", quel);
+  const trois = o => { const L3 = { h: [o[j], coin(o)], s: [o[j], o[p]], v: [coin(o), o[p]] }, m = [0, 1].map(i => (o[j][i] + o[p][i] + coin(o)[i]) / 3), e = +cadre(id, j, p, pose).split(" ")[2] / 100; return lignes.map(k => `<polyline class="ligne3" stroke-width="${f1(2.6 * e)}" points="${pts(L3[k])}"/>`).join("") + lignes.map((k, i) => { const [a, b] = L3[k], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(c[0] - m[0], c[1] - m[1]) || 1, q = [0, 1].map(z => c[z] + (c[z] - m[z]) / d * 8 * e); return `<circle class="pastille" cx="${f1(q[0])}" cy="${f1(q[1])}" r="${f1(6 * e)}" stroke-width="${f1(1.2 * e)}"/><text class="lettre" x="${f1(q[0])}" y="${f1(q[1] + 2.9 * e)}" style="font-size:${f1(8 * e)}px">${"ABC"[i]}</text>`; }).join(""); };
   const fin = g.C && !fige ? im[0] : im[seul ? 0 : fige ? 8 : 0];
-  return `<svg class="geste-svg" viewBox="0 0 100 100" role="img" aria-label="${aria}">${objets(im[0], true)}${fige && !seul ? `<g class="fantome">${homme(im[0])}</g>` : ""}${homme(fin)}${marque(fin)}</svg>`;
+  return `<svg class="geste-svg" viewBox="${j ? cadre(id, j, p, lignes ? pose : undefined) : "0 0 100 100"}" role="img" aria-label="${aria}">${objets(im[0], true)}${fige && !seul ? `<g class="fantome">${homme(im[0])}</g>` : ""}${lignes ? `<g class="pale">${homme(fin)}</g>${trois(fin)}` : homme(fin) + bras(fin)}${marque(fin)}${j ? rond(j, lignes ? 1.6 : 2.4, "joint", fin) : ""}</svg>`;
 }
 racine.Gestes = { svg, images, G, vers };
 })(typeof window !== "undefined" ? window : globalThis);

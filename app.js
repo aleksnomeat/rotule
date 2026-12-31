@@ -13,7 +13,7 @@ const nettoie = () => { const j = auj(); for (const k of Object.keys(E.jours)) i
 
 /* ---------- Icônes et son ---------- */
 const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const I = { nerf: ic('<path d="M12 2.500v19M12 8.500C12 13 6.500 11.500 6.500 16.500V20M12 8.500c0 4.500 5.500 3 5.500 8V20"/>'), retour: ic('<path d="M15 5l-7 7 7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), ok: ic('<path d="M5 13l4.5 4.5L19 7"/>'), reglages: ic('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), chemin: ic('<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h6.4"/>'), flamme: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.6 1.8c.5 3.4-1 5-2.6 6.9C8.300 10.600 6.500 12.600 6.500 15.700a5.900 5.900 0 0 0 11.800.1c0-2.500-1.100-4.300-2.300-5.900-.3 1.300-.9 2.200-1.900 2.800.5-3.700.2-7.700-1.500-10.900z"/></svg>', livre: ic('<path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/>'), boucle: ic('<path d="M4 12a8 8 0 0113.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.700 5.600L4 15.500M4 20v-4.500h4.500"/>'), silhouette: ic('<circle cx="12" cy="4.600" r="2.200"/><path d="M5 9.500h14M12 9.500v5.500M12 15l-3.500 6M12 15l3.500 6"/>'), haltere: ic('<path d="M7 7v10M17 7v10M3.800 9.500v5M20.200 9.500v5M7 12h10"/>'), coeur: ic('<path d="M12 20C6.500 16 3.500 12.800 3.500 9.200A4.300 4.300 0 0112 7.600a4.300 4.300 0 018.500 1.600C20.500 12.800 17.500 16 12 20z"/>'), alerte: ic('<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/>'), va: ic('<path d="M9 5l7 7-7 7"/>'), cadenas: ic('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3"/>') };
+const I = { levier: ic('<path d="M3 13.500L21 8.500M12 11.500l-4 8.500h8z"/>'), nerf: ic('<path d="M12 2.500v19M12 8.500C12 13 6.500 11.500 6.500 16.500V20M12 8.500c0 4.500 5.500 3 5.500 8V20"/>'), retour: ic('<path d="M15 5l-7 7 7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), ok: ic('<path d="M5 13l4.5 4.5L19 7"/>'), reglages: ic('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), chemin: ic('<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h6.4"/>'), flamme: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.6 1.8c.5 3.4-1 5-2.6 6.9C8.300 10.600 6.500 12.600 6.500 15.700a5.900 5.900 0 0 0 11.800.1c0-2.500-1.100-4.300-2.300-5.900-.3 1.300-.9 2.200-1.900 2.800.5-3.700.2-7.700-1.500-10.900z"/></svg>', livre: ic('<path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/>'), boucle: ic('<path d="M4 12a8 8 0 0113.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.700 5.600L4 15.500M4 20v-4.500h4.500"/>'), silhouette: ic('<circle cx="12" cy="4.600" r="2.200"/><path d="M5 9.500h14M12 9.500v5.500M12 15l-3.500 6M12 15l3.500 6"/>'), haltere: ic('<path d="M7 7v10M17 7v10M3.800 9.500v5M20.200 9.500v5M7 12h10"/>'), coeur: ic('<path d="M12 20C6.500 16 3.500 12.800 3.500 9.200A4.300 4.300 0 0112 7.600a4.300 4.300 0 018.500 1.600C20.500 12.800 17.500 16 12 20z"/>'), alerte: ic('<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/>'), va: ic('<path d="M9 5l7 7-7 7"/>'), cadenas: ic('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3"/>') };
 let audio;
 function son(notes) { if (!E.reglages.son) return; try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); notes.forEach(([f, t]) => { const o = audio.createOscillator(), g = audio.createGain(), a = audio.currentTime + t; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.16, a + .012); g.gain.exponentialRampToValueAtTime(.001, a + .2); o.connect(g).connect(audio.destination); o.start(a); o.stop(a + .22); }); } catch (_) {} }
 const SON_OK = [[660, 0], [990, .09]], SON_FIN = [[523, 0], [659, .1], [784, .2], [1047, .3]];
@@ -23,6 +23,8 @@ const pilule = p => p ? `<span class="plan ${p === "3 plans" ? "trois-plans" : p
 const traits = ids => ids.map(i => D.traits[i]).join("");
 /* Le bonhomme qui fait l'exo. bouge = avec les articulations en violet (jamais pendant la question). */
 function geste(id, bouge) { const x = X.EXO[id], m = x.me; return Gestes.svg(id, { bouge: bouge ? [...(m.c || []), ...(m.s || []), ...(m.e ? [m.e] : m.d ? ["tronc.rotation"] : [])] : [], fige: matchMedia("(prefers-reduced-motion: reduce)").matches, aria: `Le geste : ${esc(x.nom)}` }); }
+/* Mécanique : le bonhomme cadré sur l'articulation. levier = avec le bras de levier en violet (fiche et correction, jamais avant la réponse). */
+function poseDur(x, o) { const u = X.DUR[x]; return Gestes.svg(x, { j: u.j, p: u.p, fige: matchMedia("(prefers-reduced-motion: reduce)").matches, aria: `${esc(X.EXO[x].nom)}${o.levier ? ", avec le bras de levier" : ""}`, ...o }); }
 function serre(v) {   // cadre serré sur ce qu'il y a à voir
   const [x, y, w, h] = v.cadre; return v.r === "genou" ? [x + 2, y + 1, 106, 262] : v.r === "hanche" ? [x, y, 118, h] : [x, y, w, h];
 }
@@ -30,6 +32,7 @@ const SANS_MAIN = ["genou", "hanche"];   // là, un cadre intérieur cache la ma
 function dessin(d) {   // en 3D quand le téléphone sait faire et que le modèle a ce muscle, sinon le dessin
   let { vue, mode, n, points, zoom, os, figure } = d;
   if (d.phys) return schema(d);
+  if (d.pose) return poseDur(d.pose, d.lignes ? { pose: d.i, lignes: d.lignes } : { levier: true });
   if (d.geste) return geste(d.geste, d.bouge);
   if (d.duo) return `<div class="duo">${geste(d.duo, true)}${dessin({ mode: "exo", x: d.duo })}</div>`;
   if (mode === "exo") { const x = d.l ? { b: d.l, t: [] } : X.EXO[d.x], t3 = window.Trois?.html(d.l ? { mode, l: d.l, seuls: true } : { mode, x: d.x, seuls: d.seuls }, d.l ? "Ces muscles, de face et de dos" : "Les muscles de l'exo, de face et de dos"); return t3 || corps(k => x.b.includes(k) || !d.seuls && (x.a || []).includes(k) ? 1 : !d.seuls && x.t.includes(k) ? .35 : 0); }
@@ -48,7 +51,7 @@ function zoomPoint(v, pts, zoom) {
 const deVue = v => /^(Face)/.test(v.nom) && v.id !== "poignet-main-5" ? 0 : /^Dos/.test(v.nom) ? 1 : -1;
 let fondCorps;
 /* Les schémas de physiologie, dessinés par nous. on = ce qui est en violet, noms = avec les noms (fiche) ou sans (question). */
-function schema({ phys, on, noms }) {
+function schema({ phys, on, noms, seul }) {
   const T = (x, y, s, o = "") => `<text x="${x}" y="${y}" text-anchor="middle" ${o}>${s}</text>`; let s = "", dit = "";
   if (phys === "domaines") {
     const Y = x => x < 120 ? 176 - x * .04 : x < 220 ? 171 - (x - 120) * .5 : 121 - (x - 220) * .55 - (x - 220) ** 2 * .0036, zones = [["modere", 24, 120, "Modéré"], ["eleve", 120, 220, "Élevé"], ["severe", 220, 332, "Sévère"]]; dit = "Le lactate selon la vitesse, avec deux seuils";
@@ -60,6 +63,13 @@ function schema({ phys, on, noms }) {
     s = `<path d="M30 30V180H322" class="axe"/><path d="${c(a)}" class="courbe terre"/><path d="${c(t => 1 - a(t))}" class="courbe violet"/><rect x="${X0(60)}" y="30" width="${X0(120) - X0(60)}" height="150" class="vif"/>` + T(X0(90), 197, "1 à 2 min", 'class="fort"') + T(250, 48, "Avec oxygène", 'class="tviolet"') + T(250, 172, "Sans oxygène", 'class="tterre"') + T(262, 197, "Durée de l'effort");
   } else if (phys === "carburant") { const c = f => Array.from({ length: 30 }, (_, i) => `${i ? "L" : "M"}${30 + i * 10} ${(172 - f(i / 29) * 130).toFixed(1)}`).join(""); dit = "Graisses et sucres brûlés selon l'effort";
     s = `<path d="M30 24V178H326" class="axe"/><path d="${c(x => .12 + 1.5 * x * (1 - x) ** 1.1)}" class="courbe violet"/><path d="${c(x => .08 + .9 * x ** 1.9)}" class="courbe terre"/>` + T(112, 66, "Graisses", 'class="tviolet"') + T(256, 58, "Sucres", 'class="tterre"') + T(178, 198, "Effort : de facile à très dur") + `<text x="17" y="102" transform="rotate(-90 17 102)" text-anchor="middle">Énergie brûlée</text>`;
+  } else if (phys === "bras") { dit = "Un avant-bras à l'horizontale, avec le bras de levier du biceps et celui de l'haltère";
+    s = `<path d="M70 18V104" class="os2"/><path d="M70 104H268" class="os2"/><path d="M100 104V46" class="fleche"/><path d="M93 56L100 42L107 56" class="tete-f"/>` + T(162, 54, "Le biceps tire", 'class="fort"') + `<rect x="252" y="86" width="9" height="36" rx="3" class="plomb"/><rect x="275" y="86" width="9" height="36" rx="3" class="plomb"/><path d="M261 104H275" class="plomb-t"/><path d="M268 122V150" class="fleche terre"/><path d="M261 142L268 156L275 142" class="tete-f terre"/>` + T(208, 141, "L'haltère tire", 'class="tterre"') + `<circle cx="70" cy="104" r="9" class="pivot"/>` + T(34, 108, "Pivot", 'class="fort"')
+      + `<path d="M70 158V170M100 158V170M70 164H100" class="cote"/><text x="110" y="168" class="fort">Bras de levier du biceps</text><path d="M70 179V191M268 179V191M70 185H268" class="cote terre"/>` + T(169, 204, "Bras de levier de l'haltère", 'class="tterre"');
+  } else if (phys === "leviers") { dit = seul ? "Un levier : le triangle est le pivot, la flèche est la force, le carré est la charge" : "Les 3 leviers";
+    const L = [["inter-appui", "Inter-appui", 1, 2, 0], ["inter-resistant", "Inter-résistant", 0, 1, 2], ["inter-moteur", "Inter-moteur", 0, 2, 1]];   // places : 0 à gauche, 1 au milieu, 2 à droite, pour le pivot, la charge et la force
+    const un = ([k, nom, p, c, f], y, w, x0) => { const X3 = [x0 + 14, x0 + w / 2, x0 + w - 14], haut = f === 0 && p === 1 ? 1 : -1, vif = !on || on === k, o = vif ? "" : ' opacity=".35"'; return `<g${o}><path d="M${x0} ${y}H${x0 + w}" class="os2"/><path d="M${X3[p]} ${y + 3}l-11 19h22z" class="pivot"/><rect x="${X3[c] - 11}" y="${y - 25}" width="22" height="22" rx="3" class="plomb"/>${haut < 0 ? `<path d="M${X3[f]} ${y + 32}V${y + 14}" class="fleche"/><path d="M${X3[f] - 7} ${y + 17}L${X3[f]} ${y + 5}L${X3[f] + 7} ${y + 17}" class="tete-f"/>` : `<path d="M${X3[f]} ${y - 32}V${y - 14}" class="fleche"/><path d="M${X3[f] - 7} ${y - 17}L${X3[f]} ${y - 5}L${X3[f] + 7} ${y - 17}" class="tete-f"/>`}${noms ? T(276, y + 5, nom, vif && on ? 'class="fort"' : "") : ""}</g>`; };
+    s = seul ? un(L.find(l => l[0] === seul), 92, 240, 50) + `<path d="M36 178l-9 15h18z" class="pivot"/>` + T(72, 191, "Pivot") + `<path d="M124 195V184" class="fleche"/><path d="M117 187L124 176L131 187" class="tete-f"/>` + T(158, 191, "Force") + `<rect x="212" y="177" width="16" height="16" rx="3" class="plomb"/>` + T(256, 191, "Charge") : L.map((l, i) => un(l, 40 + i * 66, 180, 22)).join("");
   } else { dit = "Les fibres allumées selon l'effort"; const F = [["I", "Lentes (I)"], ["IIa", "IIa"], ["IIx", "IIx"]];
     s = F.map(([k, nom], i) => `<text x="8" y="${152 - i * 48}" class="${k === on ? "fort" : ""}">${nom}</text>` + [0, 1, 2].map(j => { const allume = j >= i; return Array.from({ length: 3 }, (_, q) => `<circle cx="${116 + j * 88 + (q - 1) * 24}" cy="${147 - i * 48}" r="${8 + i * 1.5}" class="${!allume ? "eteinte" : !on || on === k ? "allumee" : "pale"}"/>`).join(""); }).join("")).join("") + ["Léger", "Moyen", "Très dur"].map((x, j) => T(116 + j * 88, 192, x)).join("") + `<path d="M76 172H330" class="axe"/>`;
   }
@@ -158,7 +168,7 @@ function annonce() {
   if (s.type === "revisions") return `${s.faits.length} révision${s.faits.length > 1 ? "s" : ""} du jour`;
   if (s.type === "examen") return "Examen blanc : 30 questions, corrigé à la fin";
   if (s.type === "libre") return s.faibles ? "On commence par tes points faibles" : "Tu as tout fait. On revoit tes points faibles";
-  if (s.type === "theme") return `${s.theme === "nerfs" ? "Nerfs" : "Physiologie"} : ${X.min1(s.titre)}${s.sur > 1 ? `, leçon ${s.num} sur ${s.sur}` : ""}`;
+  if (s.type === "theme") return `${s.theme === "physio" ? "Physiologie" : X.THEMES[s.theme].nom} : ${X.min1(s.titre)}${s.sur > 1 ? `, leçon ${s.num} sur ${s.sur}` : ""}`;
   const r = X.NOM_REGION[s.etape.r];
   if (s.type === "quiz") return `${r}, palier ${s.etape.p} : le quiz, ${X.durete(E).quiz} questions`;
   if (s.type === "saut") return `${r}${s.etape.p ? `, palier ${s.etape.p}` : ", les os et les articulations"} : tu connais déjà ? On vérifie`;
@@ -229,8 +239,8 @@ function ecranProgres() {
 }
 
 const BONUS = "Bonus, niveau STAPS";   // au-dessus du niveau visé : ouvert, mais jamais compté comme en retard
-/* ---------- Choisir : 4 gros boutons, puis une liste courte ---------- */
-const ICONE = { Anatomie: "silhouette", Exos: "haltere", Nerfs: "nerf", Physiologie: "coeur" };
+/* ---------- Choisir : 5 gros boutons, puis une liste courte ---------- */
+const ICONE = { Anatomie: "silhouette", Exos: "haltere", "Mécanique": "levier", Nerfs: "nerf", Physiologie: "coeur" };
 /* l : { id, nom, dit, icone, fort } ; fort = le bouton violet, ce qui presse aujourd'hui */
 function ecranChoix(titre, question, l, choisi) {
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">${titre}</span><span class="rond"></span></div>
@@ -243,7 +253,7 @@ function ecranReviser() {
   const presse = [...zones.filter(z => z.ouvert).map(z => ({ id: "z:" + z.r, nom: z.nom, dus: z.dus })), ...themes.map(t => ({ id: "t:" + t.th, nom: t.nom, dus: t.dus }))].sort((a, b) => b.dus - a.dus)[0];
   const appris = zones.filter(z => z.ouvert).length;
   ecranChoix("Réviser", "Tu veux réviser quoi ?", [...(presse && presse.dus ? [{ id: presse.id, nom: "Le plus urgent", dit: `${presse.nom} : ${presse.dus} à revoir`, icone: "alerte", fort: true }] : []),
-    { id: "anat", nom: "Anatomie", dit: appris ? `${appris} partie${appris > 1 ? "s" : ""} du corps ouverte${appris > 1 ? "s" : ""}` : "S'ouvre avec tes leçons", icone: ICONE.Anatomie }, { id: "t:exos", nom: "Exos", dit: dit(th.exos), icone: ICONE.Exos }, { id: "t:nerfs", nom: "Nerfs", dit: dit(th.nerfs), icone: ICONE.Nerfs }, { id: "t:physio", nom: "Physiologie", dit: dit(th.physio), icone: ICONE.Physiologie }],
+    { id: "anat", nom: "Anatomie", dit: appris ? `${appris} partie${appris > 1 ? "s" : ""} du corps ouverte${appris > 1 ? "s" : ""}` : "S'ouvre avec tes leçons", icone: ICONE.Anatomie }, { id: "t:exos", nom: "Exos", dit: dit(th.exos), icone: ICONE.Exos }, { id: "t:meca", nom: "Mécanique", dit: dit(th.meca), icone: ICONE["Mécanique"] }, { id: "t:nerfs", nom: "Nerfs", dit: dit(th.nerfs), icone: ICONE.Nerfs }, { id: "t:physio", nom: "Physiologie", dit: dit(th.physio), icone: ICONE.Physiologie }],
   c => c === "anat" ? ecranZones() : c[0] === "z" ? reviseZone(c.slice(2)) : reviseTheme(c.slice(2)));
 }
 function ecranZones() {
@@ -295,7 +305,9 @@ function ouvreFiche(id) {
 const imageNerf = x => ({ mode: "exo", l: x.lots.flatMap(l => l.m), seuls: true });
 function ligneFiche(id) {
   const c = X.CARTES[id];
-  if (c.t === "phy") { const x = X.PHY[c.ph]; return { nom: x.nom, h: `${x.dit ? `<span class="dit">${esc(x.dit)}.</span>` : ""}<span>${esc(x.fait)}</span>` }; }
+  if (c.du) { const x = X.DUR[c.du]; return { nom: x.nom || X.EXO[c.du].nom, im: { pose: c.du }, h: `<span><i>Bras de levier le plus long</i> : ${esc(X.min1(x.d[x.bon]))}.</span>${x.moins === null ? "" : `<span><i>Le plus court</i> : ${esc(X.min1(x.d[x.moins]))}.</span>`}` }; }
+  if (c.ca) { const x = X.CALCUL[c.ca]; return { nom: x.nom, h: `<span class="dit">${esc(x.dit)}.</span><span>${esc(x.ex)}</span>` }; }
+  if (c.ph) { const x = X.PHY[c.ph]; return { nom: x.nom, h: `${x.dit ? `<span class="dit">${esc(x.dit)}.</span>` : ""}<span>${esc(x.fait)}</span>` }; }
   if (c.t === "unite0") { const u = X.U0[c.id.slice(2)]; return { nom: u.titre, plan: u.plan, im: u.figure !== undefined && { figure: u.figure }, h: `${u.texte ? `<span>${esc(u.texte)}</span>` : ""}${u.mots.map(m => `<span><i>${esc(m[0])}</i> : ${esc(m[1])}.</span>`).join("")}` }; }
   if (c.t === "os") { const s = X.OS[c.id.slice(2)]; return { nom: s.nom, sous: s.os && `Sur : ${X.min1(X.OS[s.os].nom)}`, im: { vue: s.vue, mode: "point", points: s.points, os: s.id }, h: `<span>${esc(s.fait)}</span>` }; }
   if (c.t === "exo") { const x = X.EXO[c.x]; return { nom: x.nom, plan: x.plans ? null : x.plan, im: { duo: x.id }, h: `<span><i class="bouge">${x.im ? "Travaillent le plus" : "Bougent la charge"}</i> : ${esc(x.tb)}.</span>${x.tt ? `<span><i class="tient">${x.im ? "Aident" : "Tiennent"}</i> : ${esc(x.tt)}.</span>` : ""}${X.mecaDe(x).map(l => `<span><i>${esc(l[0])}</i> : ${esc(X.min1(l[1]))}</span>`).join("")}` }; }
@@ -306,7 +318,7 @@ function ligneFiche(id) {
 }
 function ecranLire(id) {
   X.lireFiche(E, id, auj()); garde();
-  const f = X.FICHE[id], l = f.cartes.map(ligneFiche), src = X.sourcesDe(f), x = E.lues[id], n = X.passage(E, id), cours = !f.s.startsWith("p-") && f.s !== "nerfs";
+  const f = X.FICHE[id], l = f.cartes.map(ligneFiche), src = X.sourcesDe(f), x = E.lues[id], n = X.passage(E, id), cours = !X.enPlus(f.s);
   for (const a of l) if (a.im && !dessin(a.im)) a.im = null;   // pas de tracé pour ce ligament, ou téléphone sans 3D
   const debut = l.findIndex(a => a.im);
   const premiere = f.fig ? dessin({ phys: f.fig.nom, noms: true }) : debut >= 0 ? dessin(l[debut].im) : "";
@@ -375,11 +387,12 @@ function ecranQuestion(q, o) {
   const image = q.dessin ? dessin(q.dessin) : "";
   const scene = q.dessin && !image ? `<div class="scene"><p class="bulle">${esc(X.ART[q.dessin.os].entre ? "Là où se rejoignent : " + X.min1(X.ART[q.dessin.os].entre) : X.ART[q.dessin.os].fait)}</p></div>` : q.dessin ? `<div class="scene">${image}</div>${q.trace ? `<p class="trace"><b>De</b> ${esc(X.min1Lieu(q.trace[0]))} <b>à</b> ${esc(X.min1Lieu(q.trace[1]))}</p>` : ""}` : q.trajet ? `<div class="scene"><div class="bulle trajet"><div><b>${q.mots ? q.mots[0] : "Insertion (origine)"}</b>${esc(q.trajet[0])}</div><i>↓</i><div><b>${q.mots ? q.mots[1] : "Terminaison"}</b>${esc(q.trajet[1])}</div></div></div>`
     : q.phrase ? `<div class="scene"><p class="bulle">${esc(q.phrase)}</p></div>` : q.carte ? `<div class="scene"><div class="bulle">${q.carte.s ? `<small>${esc(q.carte.s)}</small>` : ""}${esc(q.carte.x)}${q.carte.plan ? `<br>${pilule(q.carte.plan)}` : ""}</div></div>` : q.relie ? "" : `<div class="pousse"></div>`;
-  const plansSeuls = q.choix.length && q.choix.every(c => c.plan && c.x === c.plan);
+  const enImages = q.choix.length && q.choix.every(c => c.im), plansSeuls = q.choix.length && q.choix.every(c => c.plan && c.x === c.plan);
   const bas = q.relie ? `<div class="relie"><h2>Insertion (origine)</h2><h2>Terminaison</h2>${q.relie.g.map((g, i) => `<button class="rep" data-g="${g.v}"><span><small>${esc(g.s)}</small>${esc(g.x)}</span></button><button class="rep" data-d="${q.relie.d[i].v}"><span>${esc(q.relie.d[i].x)}</span></button>`).join("")}</div><button class="gros" id="valide" disabled>Valider</button>`
     : q.multi ? `<p class="compte-multi">Il y en a ${q.bon.length}.</p><div class="reponses multi">${q.choix.map((c, i) => `<button class="rep" data-m="${i}" aria-pressed="false"><span>${esc(c.x)}</span></button>`).join("")}</div><button class="gros" id="valide" disabled>Valider</button>`
     : q.ecrire ? `${q.aide ? `<p class="indice" aria-label="Ça commence par ${esc(q.aide.replace(/[·…]/g, ""))}">${esc(q.aide)}</p>` : ""}<form class="saisie" id="f"><input id="nom" type="text" aria-label="Ta réponse" placeholder="${["muscle", "trajet", "os"].includes(q.sem.g) ? "Son nom" : "Ta réponse"}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><button class="gros" style="width:auto;min-height:54px;font-size:17px">Valider</button></form>`
     : touche ? `<button class="gros" id="valide" disabled>Touche le dessin</button>`
+    : enImages ? `<div class="reponses images">${q.choix.map((c, i) => `<button class="rep" data-i="${i}" aria-label="${esc(c.x)}">${poseDur(c.im.pose, { pose: c.im.i, aria: esc(c.x) })}</button>`).join("")}</div>`
     : `<div class="reponses ${q.t === "vf" ? "deux" : ""} ${o.cache ? "cachees" : ""}">${o.cache ? `<div class="cherche"><p>Cherche dans ta tête, sans les choix.</p><button class="gros" id="jai">J'ai ma réponse</button><button class="lien" id="passe">Je ne sais pas</button></div>` : ""}${q.choix.map((c, i) => `<button class="rep" data-i="${i}">${plansSeuls ? pilule(c.plan) : `<span>${esc(c.x)}</span>${c.plan ? pilule(c.plan) : ""}`}</button>`).join("")}</div>`;
   montre(`<section class="ecran">${barre(o)}${o.mot ? `<p class="retour">${esc(o.mot)}</p>` : ""}<h1 class="question">${esc(q.q)}</h1>${scene}${bas}${o.passer ? `<button class="lien" id="passe">Je ne sais pas</button>` : ""}</section>`);
   const ouvre = () => { $(".cherche")?.remove(); $(".cachees")?.classList.remove("cachees"); };
@@ -396,7 +409,9 @@ function ecranQuestion(q, o) {
     if (q.multi) { const c = $(".compte-multi"), v = c.previousElementSibling; if (v && !v.textContent.trim()) v.remove(); c.outerHTML = `<div class="scene">${q.sem.g === "tousFait" ? dessin({ vue: D.vues.find(v => v.m.includes(q.sem.n)).id, mode: "montre", n: q.sem.n }) : q.sem.g === "exoMvts" ? geste(q.sem.x, true) : dessin(q.sem.g === "tousQui" ? { mode: "exo", l: q.bon, seuls: true } : q.sem.g === "nerfTous" ? { mode: "exo", l: q.bon.flatMap(m => X.LOT[m].m), seuls: true } : { mode: "exo", x: q.sem.x, seuls: true })}</div>`; window.Trois?.monte(app); }   // la réponse se voit aussi sur le corps
     if (q.multi) app.querySelectorAll(".multi [data-m]").forEach(b => { const v = q.choix[b.dataset.m].v, pris = (rep || []).includes(v), bon = q.bon.includes(v); b.classList.remove("choisi"); b.classList.add(bon ? "bonne" : pris ? "ratee" : "eteint"); if (bon && !pris && !ok) b.classList.add("oubliee"); });
     if (!q.relie && !touche) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.classList.add(c.v === q.bon ? "bonne" : c.v === rep ? "ratee" : "eteint"); });
-    if (ok) son(SON_OK); o.rendu(ok); if (!o.muet) verdict(q, ok, rep, o);
+    if (enImages) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.innerHTML = poseDur(c.im.pose, { pose: c.im.i, levier: true, aria: esc(c.x) }); });
+    if (["dur", "durMoins"].includes(q.sem.g) && $(".scene")) $(".scene").innerHTML = poseDur(q.sem.du, { pose: X.DUR[q.sem.du].t[q.bon], levier: true });   // la bonne position en grand, avec son bras de levier
+    if (ok) son(SON_OK); o.rendu(ok); if (!o.muet) verdict(q, ok, rep, o); if (["dur", "durMoins", "durLigne"].includes(q.sem.g)) degage();
   };
   surClic("#passe", () => fin(false));
   app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const c = q.choix[b.dataset.i]; fin(c.v === q.bon, c.v); });
@@ -420,6 +435,8 @@ function relier(q, fin, secret) {
   app.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const d = +b.dataset.d; if (g === null) g = ordre.find(x => lien[x] === undefined) ?? null; if (g === null) return; for (const k in lien) if (lien[k] === d) delete lien[k]; lien[g] = d; g = null; peint(); });
   v.onclick = () => { const ok = ordre.every(k => lien[k] === k); if (!secret) app.querySelectorAll("[data-g],[data-d]").forEach(b => { b.classList.remove("choisi"); const k = b.dataset.g ? +b.dataset.g : +Object.keys(lien).find(k => lien[k] === +b.dataset.d); b.classList.add(lien[k] === k ? "bonne" : "ratee"); }); fin(ok, ok ? q.bon : "relie"); };
 }
+/* Petit écran : le dessin se serre au-dessus de la correction, pour qu'on voie toujours le bras de levier. */
+function degage() { const s = $(".scene"), v = $(".verdict"); if (!s || !v) return; const cache = s.getBoundingClientRect().bottom - v.parentElement.getBoundingClientRect().bottom + v.offsetHeight; if (cache > 0) s.style.paddingBottom = `${Math.ceil(cache) + 8}px`; }
 function verdict(q, ok, rep, o) {
   const p = X.pourquoi(q, ok ? q.bon : rep ?? "?"), bon = ok ? "" : X.bonneReponse(q), d = document.createElement("div"); d.className = `verdict ${ok ? "ok" : "ko"}`;
   const dite = o.revoir && !q.relie ? (rep === undefined || rep === null ? "Tu as passé" : `Ta réponse : ${q.multi ? rep.map(n => X.min1(q.choix.find(c => c.v === n).x)).join(", ") : q.ecrire ? rep : q.dessin?.mode === "touche" ? X.min1(X.M[rep].nom) : (q.choix.find(c => c.v === rep) || {}).x}`) : "";
@@ -437,7 +454,10 @@ function ecranFiche(c, o) {
     h = `${u.figure !== undefined ? dessin({ figure: u.figure }) : ""}<h1>${esc(u.titre)} ${u.plan ? pilule(u.plan) : ""}</h1>${u.texte ? `<p>${esc(u.texte)}</p>` : ""}${u.exemples ? `<p class="doux">Exemples : ${esc(X.min1(u.exemples))}.</p>` : ""}<div class="mots">${u.mots.map(m => `<div><b>${esc(m[0])}</b>${esc(X.maj(m[1]))}</div>`).join("")}</div>${u.figure === undefined ? '<div class="pousse"></div>' : ""}`; }
   else if (c.t === "os") { const s = X.OS[c.id.slice(2)]; h = `${dessin({ vue: s.vue, mode: "point", points: s.points, os: s.id })}<h1>${esc(s.nom)}${s.os ? `<small>Sur : ${esc(X.min1(X.OS[s.os].nom))}</small>` : ""}</h1><p>${esc(s.fait)}</p>`; }
   else if (c.t === "exo") { const x = X.EXO[c.x]; h = `${dessin({ duo: x.id })}<h1>${esc(x.nom)} ${(x.plans || [x.plan]).map(pilule).join(" ")}</h1><div class="lignes exo"><div><b class="bouge">${x.im ? "Travaillent le plus" : "Bougent la charge"}</b><span>${esc(X.maj(x.tb))}</span></div>${x.tt ? `<div><b class="tient">${x.im ? "Aident" : "Tiennent"}</b><span>${esc(X.maj(x.tt))}</span></div>` : ""}${X.mecaDe(x).map(l => `<div><b>${esc(l[0])}</b><span>${esc(l[1])}</span></div>`).join("")}</div>${x.et ? `<p class="petit doux">Mesuré en étude : ${esc(x.et.dit)} (${esc(x.et.ref)}, ${x.et.annee})</p>` : ""}`; }
-  else if (c.t === "phy") { const x = X.PHY[c.ph];
+  else if (c.du) { const x = X.DUR[c.du];
+    h = `${dessin({ pose: c.du })}<h1>${esc(x.nom || X.EXO[c.du].nom)}<small>En violet : bras de levier, pour ${esc(x.ou)}</small></h1><div class="lignes"><div><b>Le plus long</b><span>${esc(x.d[x.bon])}</span></div>${x.moins === null ? "" : `<div><b>Le plus court</b><span>${esc(x.d[x.moins])}</span></div>`}</div><p class="petit">Plus ${esc(X.min1(x.tire))} est loin de ${esc(x.ou)}, mesuré à l'horizontale, plus le moment est grand.</p><p class="petit doux">Geste lent, mesuré sur le dessin. Règle : ${(D.refs[c.id] || []).map(i => `${esc(D.sources[i][0])} (${D.sources[i][1]})`).join(" ; ")}</p>`; }
+  else if (c.ca) { const x = X.CALCUL[c.ca]; h = `<div class="pousse"></div><h1>${esc(x.nom)}<small>Mécanique</small></h1><p class="dit">${esc(x.dit)}.</p><p>${esc(x.ex)}</p><p class="petit doux">Sources : ${(D.refs[c.id] || []).map(i => `${esc(D.sources[i][0])} (${D.sources[i][1]})`).join(" ; ")}</p><div class="pousse"></div>`; }
+  else if (c.ph) { const x = X.PHY[c.ph];
     h = `${x.fig ? dessin({ phys: x.fig.nom, on: x.fig.on, noms: true }) : '<div class="pousse"></div>'}<h1>${esc(x.nom)}<small>${esc(X.CHAP[x.chap])}</small></h1>${x.dit ? `<p class="dit">${esc(x.dit)}.</p>` : ""}<p>${esc(x.fait)}</p><p class="petit doux">Sources : ${(D.refs[c.id] || []).map(i => `${esc(D.sources[i][0])} (${D.sources[i][1]})`).join(" ; ")}</p>${x.fig ? "" : '<div class="pousse"></div>'}`; }
   else if (c.t === "nerf") { const x = X.NERF[c.nf];
     h = `${dessin(imageNerf(x))}<h1>${esc(x.nom)}${x.de ? `<small>Branche ${esc(X.duNerf(x.de))}</small>` : ""}</h1>${x.clair ? `<p>${esc(x.clair)}</p>` : ""}<div class="lignes"><div><b>${x.lots.length > 1 ? "Ses muscles" : "Son muscle"}</b><span>${esc(X.listeLots(x.id))}</span></div>${x.rac ? `<div><b>Racines</b><span>${X.racines(x.id)}<small class="lettres">${X.LETTRES}</small></span></div>` : ""}${x.note ? `<div><b>À savoir</b><span>${esc(x.note)}</span></div>` : ""}</div>`; }
@@ -498,7 +518,7 @@ function bilan() {
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j);
   const zoom = zoomDe(region);
   montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}
-  ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && X.FICHE[s.fiche].s.startsWith("p-") ? `<div class="vide"></div>` : corps(n => X.eclat(E, n, j), zoom)}
+  ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && (X.FICHE[s.fiche].s === "meca" || X.FICHE[s.fiche].s.startsWith("p-")) ? `<div class="vide"></div>` : corps(n => X.eclat(E, n, j), zoom)}
   <div class="gains"><div><span>Points</span><b>+${b.points}</b></div><div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites >= obj ? "fait" : `${faites} sur ${obj}`}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">${s.fiche ? "Retour aux fiches" : "J'arrête là pour l'instant"}</button></section>`);
   const puis = f => premiere ? () => { son(SON_FIN); ecranSerie(f); } : f;   // 1re séance du jour : on montre la série
@@ -510,7 +530,7 @@ function chemin() {
   const p = X.suivant(E, auj()), ici = (X.prochaineEtape(E, auj()) || {}).etape, l = X.etapes(E, { examen: X.resteJours(E, auj()) > 0 && !X.aFond(E, auj()) }), noms = ["Les os et les articulations", "Muscles ★ : nom, place, action", "Insertion et terminaison", "Le reste, les exos et les ligaments"];
   const ligne = x => { const f = !X.aFaire(E, x).length && (!x.quiz || (E.quiz[x.id] || {}).ok), c = ici && ici.id === x.id; return `<div class="etape ${f ? "fini" : c ? "ici" : ""}"><i>${f ? I.ok : ""}</i><div><b>${x.r === "unite0" ? "Les plans et les mots" : `${X.NOM_REGION[x.r]} · ${noms[x.p]}`}</b>${c ? "<small>Tu es ici</small>" : ""}</div>${c && X.sautable(E, x) && !E.seance ? `<button class="sauter" id="sauter">Je connais déjà</button>` : ""}</div>`; };
   const ferme = X.REGIONS.filter(r => !X.OUVERTES.includes(r[0])).map(r => r[1]), th = Object.fromEntries(X.themes(E, auj()).map(t => [t.th, t]));
-  const plus = X.durete(E).rang < 2 ? "" : `<p class="petit doux" style="padding:0 4px 10px">${X.avecPlus(E, auj()) ? "Entre deux leçons, tu vois aussi" : "Après les muscles ★ de l'examen, tu verras aussi"} les nerfs (${th.nerfs.sus} sur ${th.nerfs.sur}) et la physiologie (${th.physio.sus} sur ${th.physio.sur}).</p>`;
+  const plus = X.durete(E).rang < 2 ? "" : `<p class="petit doux" style="padding:0 4px 10px">${X.avecPlus(E, auj()) ? "Entre deux leçons, tu vois aussi" : "Après les muscles ★ de l'examen, tu verras aussi"} les nerfs (${th.nerfs.sus} sur ${th.nerfs.sur}), la mécanique (${th.meca.sus} sur ${th.meca.sur}) et la physiologie (${th.physio.sus} sur ${th.physio.sur}).</p>`;
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Le chemin</span><span class="rond"></span></div>${plus}<div class="pousse defile">${l.map(ligne).join("")}${ferme.map(n => `<div class="etape ferme"><i style="color:var(--gris)">${I.cadenas}</i><div><b>${esc(n)}</b><small>Bientôt</small></div></div>`).join("")}</div></section>`);
   surClic("#ret", accueil); $(".etape.ici")?.scrollIntoView({ block: "center" });
   surClic("#sauter", () => { E.seance = X.composer(E, { type: "saut", etape: ici }, auj()); garde(); suite(); });   // un quiz, et s'il est bon le palier est sauté
