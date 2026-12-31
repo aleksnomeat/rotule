@@ -4,22 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F5F4EE">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rotule">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>Rotule</title>
+<meta name="description" content="Apprends l'anatomie en 10 minutes par jour : 103 muscles en 3D, un seul chemin, des rappels au bon moment. Gratuit, sans compte.">
+<!-- L'aperçu du lien dans une conversation. Ces deux adresses doivent être complètes : à changer si l'appli déménage. -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Rotule">
+<meta property="og:title" content="Rotule : l'anatomie, 10 minutes par jour">
+<meta property="og:description" content="103 muscles en 3D, un test au début, un seul chemin, des rappels au bon moment. Gratuit, sans compte.">
+<meta property="og:url" content="https://aleksnomeat.github.io/rotule/">
+<meta property="og:image" content="https://aleksnomeat.github.io/rotule/icones/apercu.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icones/icone-192.png">
 <link rel="apple-touch-icon" href="icones/icone-180.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="haut" aria-hidden="true"></div>
 <main id="app" aria-live="polite"></main>
+<p id="tourne">Tourne ton téléphone.<br>Rotule se joue debout.</p>
 <script src="donnees.js"></script>
 <script src="moteur.js"></script>
 <script src="trois.js"></script>
 <script src="gestes.js"></script>
+<script src="jeu.js"></script>
+<script src="ecrans-jeu.js"></script>
 <script src="app.js"></script>
 <script src="corps3d.js" async></script>
 </body>
