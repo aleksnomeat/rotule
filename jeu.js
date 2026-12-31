@@ -96,7 +96,7 @@ function serie(graine, e) {
     for (const passe of [0, 1, 2]) for (const [k, ...types] of l) {   // 0 : déjà vu en leçon ; 1 : les ★ ; 2 : n'importe lequel
       const bassin = sorte(k).filter(id => !vus.has(id) && (passe === 0 ? vu(id) : passe === 1 ? connu(X.FAITS[id]) || !e && tard : true)); if (!bassin.length) continue;
       for (const id of X.melange(bassin, r).slice(0, 6)) { const f = X.FAITS[id], de = X.sujet(f); if (recents.includes(de)) continue;
-        for (const type of X.melange(types, r)) { const q = X.poser(id, { r, type, version: "livres" }); if (!q || q.ecrire || q.relie || q.multi) continue; vus.add(id); recents.push(de); if (recents.length > 9) recents.shift(); i++; return q; } }
+        for (const type of X.melange(types, r)) { const q = X.poser(id, { r, type }); if (!q || q.ecrire || q.relie || q.multi) continue; vus.add(id); recents.push(de); if (recents.length > 9) recents.shift(); i++; return q; } }
     }
     return null;
   };

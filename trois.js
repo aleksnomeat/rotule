@@ -62,6 +62,8 @@ function lis(id) {
 /* Les muscles qui finissent par un long tendon vers le bas : là où le modèle devient fin, il est peint clair. Mesuré tranche par tranche. C'est un repère pour l'œil, jamais une question. */
 const LONGS = [36, 38, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 76, 77, 81, 82, 83, 87, 91, 95];
 const LOIN = [-1e5, -9e4, 9e4, 1e5];
+/* Ce qui prolonge un muscle jusqu'à son os : le tendon d'Achille, et la bande du côté de la cuisse. De vraies pièces du modèle, peintes clair. Jamais une réponse : on ne peut pas les toucher. La bande cacherait d'autres muscles, on la montre seulement avec un muscle seul. */
+const SUITE = { 64: "bande", 85: "achille", 86: "achille" }, suites = (l, un) => [...new Set(l.map(n => SUITE[n]))].filter(k => k && a3d(k) && (un || k === "achille"));
 function tendons(p, ix, a, o) {
   const N = 40, np = p.length / 3, h = new Float32Array(np); let h0 = 1e9, h1 = -1e9; for (let i = 0; i < np; i++) { const v = (p[i * 3] - o[0]) * a[0] + (p[i * 3 + 1] - o[1]) * a[1] + (p[i * 3 + 2] - o[2]) * a[2]; h[i] = v; if (v < h0) h0 = v; if (v > h1) h1 = v; }
   const e = (h1 - h0) / N, s = new Float32Array(N), pt = (i, j, z) => { const k = (z - h[i]) / (h[j] - h[i]); return [0, 1, 2].map(m => p[i * 3 + m] + k * (p[j * 3 + m] - p[i * 3 + m]) - o[m]); };
@@ -123,7 +125,7 @@ function cachette(w, h) {
 }
 function contours(passe, w, h, d) {
   if (!cachette(w, h)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return; }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); passe(l => { camera(l); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.os) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => { trace(piece(n), [vue.deux ? (i * 7 % 50 + 1) / 51 : (i + 1) / 40, 0, 0, 1], false, true); if (vue.deux) gauche(n, [((i * 7 + 25) % 50 + 1) / 51, 0, 0, 1], true); }); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); passe(l => { camera(l); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.os) os(k, [0, 0, 0, 1], true); for (const k of vue.suites || []) { trace(piece(k), [.99, 0, 0, 1], false, true); if (vue.deux) gauche(k, [.99, 0, 0, 1], true); } vue.pleins.forEach((n, i) => { trace(piece(n), [vue.deux ? (i * 7 % 50 + 1) / 51 : (i + 1) / 40, 0, 0, 1], false, true); if (vue.deux) gauche(n, [((i * 7 + 25) % 50 + 1) / 51, 0, 0, 1], true); }); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.useProgram(prog2); gl.bindTexture(gl.TEXTURE_2D, cache.t); gl.uniform1i(u2.im, 0); gl.uniform1f(u2.fort, vue.trait || (vue.deux ? .4 : .85)); gl.uniform2f(u2.pas, 1.1 * d / w, 1.1 * d / h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, ecran); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
 }
 /* Le petit corps dans un coin : il montre où on est. Peint à part, puis recopié dans sa case. */
@@ -155,6 +157,7 @@ function scene(large) {
   camera(large);
   for (const k of vue.squelette) if (vue.os.includes(k.slice(1)) && k[0] === "~") gauche(k.slice(1), [...C_OS, 1]); else if (!vue.os.includes(k)) os(k, [...(vue.deux ? C_IVOIRE : C_OS), 1]); for (const k of vue.os) os(k, [...C_OSVU, 1]);
   for (const n of vue.pleins) { const t = [...(vue.marques[n] || vue.teintes[n]), 1]; trace(piece(n), t, true); if (vue.deux) gauche(n, t, false, true); }
+  for (const k of vue.suites || []) { const t = [...(vue.deux ? C_IVOIRE : vue.gris ? [.52, .48, .52] : C_TENDON), 1]; trace(piece(k), t); if (vue.deux) gauche(k, t); }
   for (const o of vue.rubans) trace(o, [...(vue.deux ? C_IVOIRE : C_RUBAN), 1]);
   if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
   // en transparence : les os qui cacheraient le muscle, et les muscles voisins
@@ -166,13 +169,13 @@ function scene(large) {
 /* Quel muscle est à cet endroit de l'écran ? Le plus proche dans un rond de 44 px. Chaque muscle a son code en rouge, vert, bleu : 7 au plus. */
 const code = i => [i + 1 & 1, i + 1 >> 1 & 1, i + 1 >> 2 & 1];
 function plan(cx, cy, w, h) {
-  peins(); const px = new Uint8Array(w * h * 4); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); vue.pleins.forEach((n, i) => trace(piece(n), [...code(i), 1], false, true));
+  peins(); const px = new Uint8Array(w * h * 4); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); for (const k of vue.squelette) os(k, [0, 0, 0, 1], true); for (const k of vue.suites || []) trace(piece(k), [.5, .5, .5, 1], false, true); vue.pleins.forEach((n, i) => trace(piece(n), [...code(i), 1], false, true));
   gl.readPixels(cx, cy, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); peins();
-  return k => { const v = [px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]; if (v.some(x => x && x !== 255)) return null; const i = (v[0] ? 1 : 0) + (v[1] ? 2 : 0) + (v[2] ? 4 : 0) - 1; return i < 0 ? null : vue.pleins[i]; };
+  return k => { const v = [px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]; if (v.some(x => x && x !== 255)) return v.every(x => x > 120 && x < 136) ? 0 : null; const i = (v[0] ? 1 : 0) + (v[1] ? 2 : 0) + (v[2] ? 4 : 0) - 1; return i < 0 ? null : vue.pleins[i]; };
 }
 function sous(x, y) {
-  if (!gl || !vue) return null; const r = c.getBoundingClientRect(), d = c.width / r.width, R = Math.round(22 * d), t = 2 * R + 1, lit = plan(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t);
-  let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const q = (i - R) ** 2 + (j - R) ** 2; if (q < bd && q <= R * R) { const n = lit(j * t + i); if (n !== null) { bd = q; best = n; } } }
+  if (!gl || !vue) return null; const r = c.getBoundingClientRect(), d = c.width / r.width, R = Math.round(22 * d), t = 2 * R + 1, lit = plan(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t); if (lit(R * t + R) === 0) return null;   // le doigt est sur un tendon partagé par deux muscles
+  let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const q = (i - R) ** 2 + (j - R) ** 2; if (q < bd && q <= R * R) { const n = lit(j * t + i); if (n) { bd = q; best = n; } } }
   return best;
 }
 /* cadre : ce qu'on veut voir. Hauteur en mm, avec un peu d'air. */
@@ -290,14 +293,14 @@ const html = (d, aria) => peut(d) && pret() ? `<div class="dessin modele" role="
 let aTourne = false;
 /* Un muscle dans sa région : le muscle plein, ses voisins en transparence, et l'angle qui le montre le mieux. Angles en radians. */
 function regleMuscle(d) {
-  const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 }, V = VUES[d.vue], l = deLaVue(d.vue).filter(a3d), ici = VUE_SEULE[d.n]; v.tour = V.t; v.pente = V.pente || 0; v.squelette = V.os; v.osVoiles = V.v || []; v.teintes = teintesDe(d.vue);
+  const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 }, V = VUES[d.vue], l = deLaVue(d.vue).filter(a3d), ici = VUE_SEULE[d.n]; v.tour = V.t; v.pente = V.pente || 0; v.squelette = V.os; v.osVoiles = V.v || []; v.teintes = teintesDe(d.vue); v.suites = suites(d.mode === "touche" ? l : [d.n], d.mode !== "touche");
   if (d.mode === "touche") { v.pleins = l; if (V.tt !== undefined) v.tour = V.tt; Object.assign(v, cadre(l, 1.08, 0, !!V.pente)); }
-  else { v.un = true; v.teintes = { ...v.teintes, [d.n]: MUSCLE }; v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n], 1, 0, !!V.pente); Object.assign(v, seul, { haut: Math.max(Math.min(seul.haut * 1.7, tout.haut * 1.1), seul.haut * 1.3, tout.haut * .5, 200), large: seul.large * 1.1 }); }
+  else { v.un = true; v.teintes = { ...v.teintes, [d.n]: MUSCLE }; v.pleins = [d.n]; v.voiles = l.filter(n => n !== d.n); if (ici !== undefined) v.tour = ici; const tout = cadre(l, 1.08, 0, !!V.pente), seul = cadre([d.n, ...v.suites], 1, 0, !!V.pente); Object.assign(v, seul, { haut: v.suites.length ? seul.haut * 1.18 : Math.max(Math.min(seul.haut * 1.7, tout.haut * 1.1), seul.haut * 1.3, tout.haut * .5, 200), large: seul.large * 1.1 }); }
   return v;
 }
 /* Une petite image d'un muscle, peinte une fois dans la toile k : pour les cartes. gris : pas encore gagnée. */
 function vignette(n, k, gris) {
-  if (!G() || !a3d(n) || !pret()) return false; const avant = vue, v = regleMuscle({ vue: window.Moteur.D.vues.find(v => v.m.includes(n)).id, mode: "montre", n }), w = k.width, h = k.height; v.tour *= Math.PI / 180; v.pente *= Math.PI / 180; v.tour0 = v.tour; v.voiles = []; v.osVoiles = []; if (gris) v.teintes = { [n]: [.42, .38, .44] };
+  if (!G() || !a3d(n) || !pret()) return false; const avant = vue, v = regleMuscle({ vue: window.Moteur.D.vues.find(v => v.m.includes(n)).id, mode: "montre", n }), w = k.width, h = k.height; v.tour *= Math.PI / 180; v.pente *= Math.PI / 180; v.tour0 = v.tour; v.voiles = []; v.osVoiles = []; if (gris) { v.teintes = { [n]: [.42, .38, .44] }; v.gris = true; }
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
   vue = v; gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.viewport(0, 0, w, h); const large = w, tot = c.height; v.basse = h; scene(large); k.getContext("2d").drawImage(c, 0, tot - h, w, h, 0, 0, w, h); vue = avant; if (avant) redessine(); return true;
 }
@@ -306,7 +309,7 @@ function monte(racine) {
   const d = JSON.parse(boite.dataset.trois); boite.prepend(c); if (aTourne || boite.clientHeight < 130) boite.querySelector(".aide")?.remove();   // petite image : l'étiquette cacherait le muscle
   const v = { marques: {}, points: [], rubans: [], pleins: [], voiles: [], os: [], osVoiles: [], squelette: [], teintes: {}, pente: 0 };
   if (d.mode === "exo") {   // les muscles d'un exo, de face et de dos en même temps
-    const x = lot(d), l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) || (x.a || []).includes(n) ? C_BOUGE : C_TIENT])); const bras = l.every(n => lis(n).b[0][1] < -150), k = cadre(l, 1.15, bras ? 300 : 420); Object.assign(v, k, { large: k.large * .9 }); if (!bras) { v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; } }   // tout est dans le bras ou la main : on cadre dessus, sinon on garde le tronc en vue
+    const x = lot(d), l = moteurs(d); v.double = true; v.tour = 0; v.squelette = SQ.TOUT; v.pleins = l; v.suites = suites(l); v.teintes = Object.fromEntries(l.map(n => [n, x.b.includes(n) || (x.a || []).includes(n) ? C_BOUGE : C_TIENT])); const bras = l.every(n => lis(n).b[0][1] < -150), k = cadre(l, 1.15, bras ? 300 : 420); Object.assign(v, k, { large: k.large * .9 }); if (!bras) { v.centre[0] = Math.max(v.centre[0], -160); v.centre[1] = -70; } }   // tout est dans le bras ou la main : on cadre dessus, sinon on garde le tronc en vue
   else if (d.mode === "point") { const p = regard(d.os); v.osVoiles = p.voiles || []; v.dessus = p.dessus; v.rubans = p.bandes || p.anneau ? rubans(d.os, p) : []; if (p.pleins) { v.voiles = p.pleins; v.teintes = Object.fromEntries(p.pleins.map(n => [n, VOISIN])); } const milieu = l => [0, 1, 2].map(i => (Math.min(...l.map(q => q[i])) + Math.max(...l.map(q => q[i]))) / 2);
     if (v.rubans.length) p.centre = p.centre || (p.anneau ? p.anneau[0] : milieu(p.bandes.flat())); v.tour = p.tour; v.pente = p.pente || 0; v.os = p.os || []; v.squelette = p.squelette; v.points = p.points || []; Object.assign(v, p.haut && (v.points.length || v.rubans.length || p.centre) ? { centre: p.centre || [0, 1, 2].map(i => v.points.reduce((s, q) => s + q[i], 0) / v.points.length), haut: p.haut, large: 0 } : cadre((p.cadre || v.os).map(k => k.replace("~", "")), p.air || 1.12, p.haut)); if (p.centre) v.centre = p.centre; }
   else Object.assign(v, regleMuscle(d));
@@ -336,8 +339,8 @@ function allumeCorps(force) { const b = document.querySelector("[data-corps]"); 
 function entier(boite) {
   if (!G()) return;   // corps3d.js arrive encore : app.js rappelle « monte » quand il est là
   const l = Object.keys(G().pieces).filter(k => +k).map(Number), calme = matchMedia("(prefers-reduced-motion: reduce)").matches, repos = -.42;
-  const v = { deux: true, boite, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: {} };
-  boite.prepend(c); vue = null; let pris = false; const reste = [...CORPS.map(k => k.replace("~", "")), ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
+  const v = { deux: true, boite, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: {}, suites: suites(l) };
+  boite.prepend(c); vue = null; let pris = false; const reste = [...CORPS.map(k => k.replace("~", "")), ...v.suites, ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
   const tourne = t0 => { let avant = t0, n = 0, lent = 0; const pas = t => { if (pris || vue !== v || !ici()) return; const k = (t - t0) / TOUR; if (t - avant > 70 && n++ > 3) lent++; if (k >= 1 || lent > 8) { v.tour = repos; return peins(); } if (t - avant >= 30) { avant = t; const e = k * k * (3 - 2 * k); v.tour = repos + e * 2 * Math.PI; peins(); } requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
   const charge = () => { if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge); v.rubans = [ligneBlanche()]; couleurs(v, boite); vue = v; peins(); boite.classList.add("la"); doigt(v, boite, calme, () => { pris = true; }); if (!calme) setTimeout(() => tourne(performance.now()), 900); };
   charge();
@@ -349,8 +352,8 @@ const GRAND = 1740, PRES = 190;
 let libre = null;   // l'exploration en cours
 function explore(boite, o) {
   if (!G() || !pret()) return null; const l = Object.keys(G().pieces).filter(k => +k).map(Number), centre = [G().midi, -75, 782];
-  const v = { deux: true, trait: .7, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: -.42, tour0: 0, cote: 0, centre: [...centre], haut: GRAND, large: 640, teintes: Object.fromEntries(l.map(n => [n, nuance(n)])) };
-  boite.prepend(c); vue = null; libre = { boite, refait() { const k = jeu && jeu.garde(), m = v.marques, os_ = v.os; explore(boite, { ...o, pret(x) { x.reprend(k); x.vue.marques = m; x.vue.os = os_; x.vue.rayon = v.rayon; o.pret?.(x, true); } }); } }; const ici = () => vue === v && c.parentNode === boite && boite.isConnected && gl, reste = [...CORPS.map(k => k.replace("~", "")), ...l].filter(k => !tampons[k]);
+  const v = { deux: true, trait: .7, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: -.42, tour0: 0, cote: 0, centre: [...centre], haut: GRAND, large: 640, teintes: Object.fromEntries(l.map(n => [n, nuance(n)])), suites: suites(l) };
+  boite.prepend(c); vue = null; libre = { boite, refait() { const k = jeu && jeu.garde(), m = v.marques, os_ = v.os; explore(boite, { ...o, pret(x) { x.reprend(k); x.vue.marques = m; x.vue.os = os_; x.vue.rayon = v.rayon; o.pret?.(x, true); } }); } }; const ici = () => vue === v && c.parentNode === boite && boite.isConnected && gl, reste = [...CORPS.map(k => k.replace("~", "")), ...v.suites, ...l].filter(k => !tampons[k]);
   // un téléphone lent : pas de traits pendant qu'on bouge, on les remet dès que ça s'arrête
   let lent = 0, repos; const bouge = () => { if (!ici() || demande) return; demande = requestAnimationFrame(() => { demande = 0; if (!ici()) return; const t = performance.now(); v.vite = lent > 3; peins(); gl.finish(); if (performance.now() - t > 26) lent++; clearTimeout(repos); if (v.vite) repos = setTimeout(() => { if (ici()) { v.vite = false; peins(); } }, 140); }); };
   const taille = () => c.getBoundingClientRect(), borne = () => { v.haut = Math.max(PRES, Math.min(GRAND, v.haut)); v.large = v.haut * 640 / GRAND; const m = (GRAND - v.haut) / 2; v.centre[2] = Math.max(centre[2] - m, Math.min(centre[2] + m, v.centre[2])); const h = Math.min(330, m); v.centre[0] = Math.max(centre[0] - h, Math.min(centre[0] + h, v.centre[0])); v.centre[1] = Math.max(-220, Math.min(80, v.centre[1])); if (v.haut >= GRAND) v.centre = [...centre]; };
@@ -358,8 +361,8 @@ function explore(boite, o) {
   const glisse = (dx, dy) => { const k = mm(), [X] = rotation(v); v.centre = v.centre.map((q, i) => q - X[i] * dx * k); v.centre[2] += dy * k; borne(); };
   /* La pièce sous le doigt. Au milieu d'abord, sinon la plus proche dans un rond de 14 px. */
   const numeros = lit => {   // chaque pièce peinte avec son numéro dans l'image cachée, puis on lit
-    const L = [...v.pleins.map(n => ({ n })), ...v.squelette.map(os => ({ os }))]; if (!cachette(c.width, c.height)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return null; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); gl.disable(gl.BLEND); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); camera(c.width); L.forEach((p, i) => { const k = [(i + 1) / 255, 0, 0, 1]; if (p.n) { trace(piece(p.n), k, false, true); gauche(p.n, k, true); } else os(p.os, k, true); }); lit(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L;
+    const L = [...v.pleins.map(n => ({ n })), ...v.squelette.map(os => ({ os })), ...v.suites.map(tendon => ({ tendon }))]; if (!cachette(c.width, c.height)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return null; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); gl.disable(gl.BLEND); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); camera(c.width); L.forEach((p, i) => { const k = [(i + 1) / 255, 0, 0, 1]; if (p.n || p.tendon) { trace(piece(p.n || p.tendon), k, false, true); gauche(p.n || p.tendon, k, true); } else os(p.os, k, true); }); lit(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L;
   };
   const quoi = (x, y) => {
     if (!ici()) return null; peins(); const r = taille(), d = c.width / r.width, R = Math.round(14 * d), t = 2 * R + 1, px = new Uint8Array(t * t * 4), L = numeros(() => gl.readPixels(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t, gl.RGBA, gl.UNSIGNED_BYTE, px)); peins(); if (!L) return null;
@@ -375,7 +378,7 @@ function explore(boite, o) {
   const eteint = f => { v.marques = f ? Object.fromEntries(v.pleins.map(n => [n, f(n)])) : {}; };
   jeu = {
     vue: v, quoi,
-    choisit(p) { v.os = p && p.os ? [p.os] : []; v.rayon = p && p.n; eteint(p ? k => k === p.n ? [.88, .20, .14] : v.teintes[k].map((x, i) => x * .3 + GRIS[i] * .7) : null); bouge(); },
+    choisit(p) { v.os = p && (p.os || p.tendon) ? [p.os || p.tendon] : []; v.rayon = p && p.n; eteint(p ? k => k === p.n ? [.88, .20, .14] : v.teintes[k].map((x, i) => x * .3 + GRIS[i] * .7) : null); bouge(); },
     juge(bon, rate) { v.os = []; v.rayon = bon; eteint(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); bouge(); },
     /* n => vrai si on voit au moins 6 cm² du muscle en tournant autour du corps entier. */
     voit() { if (!ici()) return () => true; const k = jeu.garde(), vus = {}; v.pleins = l; v.centre = [...centre]; v.haut = GRAND; v.large = 640; const aire = (mm() * taille().width / c.width) ** 2, px = new Uint8Array(c.width * c.height * 4); for (let i = 0; i < 6; i++) { v.tour = i * Math.PI / 3; const n = {}, L = numeros(() => gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px)); if (!L) return () => true; for (let j = 0; j < px.length; j += 4) if (px[j]) n[px[j]] = (n[px[j]] || 0) + 1; for (const q in n) { const m = L[q - 1]?.n; if (m) vus[m] = Math.max(vus[m] || 0, n[q] * aire); } } jeu.reprend(k); return n => vus[n] >= 600 ? vus[n] : 0; },

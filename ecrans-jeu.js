@@ -134,8 +134,9 @@ function ecranCorps(n) {
   const repos = () => { const k = g?.manque() || 0; lu.innerHTML = `<p><b>Touche un muscle ou un os</b><small>1 doigt : tourner. 2 doigts : zoomer.</small></p><div class="deux-b"><button class="option" id="chasse">${I.cible}La chasse</button><button class="option" id="remet">${k ? `Remettre ${k > 1 ? `les ${k}` : "le muscle"}` : "Vue entière"}</button></div>`; surClic("#chasse", ecranChasse); surClic("#remet", () => { k ? g?.remet() : g?.recule(); repos(); }); };
   const dit = p => {
     if (!p) { g.choisit(null); return repos(); } g.choisit(p);
-    if (p.os) { const o = nomOs(p.os); lu.innerHTML = `<p><b>${esc(o.nom)}</b><small>${esc(o.dit)}</small></p>`; return; }
+    if (p.os || p.tendon) { const a = p.tendon && X.ART["l-calcaneen"], o = a ? { nom: a.nom, dit: a.fait } : nomOs(p.os); lu.innerHTML = `<p><b>${esc(o.nom)}</b><small>${esc(o.dit)}</small></p>`; return; }
     const m = X.M[p.n]; lu.innerHTML = `<p><b>${esc(m.nom)}${m.e ? " ★" : ""}</b><small>${esc(m.act.slice(0, 2).map(a => a.t).join(". "))}</small></p><div class="deux-b"><button class="option" id="sa">${I.livre}Sa fiche</button><button class="option" id="ote">L'enlever</button></div>`;
+    const t = $("#lu p"); if (t.scrollHeight > t.clientHeight + 1) t.classList.add("court");   // nom sur 2 lignes : une seule ligne d'action, jamais coupée par les boutons
     surClic("#sa", () => { laisse = g.garde(); voirMuscle(p.n, () => ecranCorps(p.n)); }); surClic("#ote", () => { g.enleve(p.n); repos(); });
   };
   const va = k => { g.montre(k); dit({ n: k }); };
@@ -163,7 +164,7 @@ function bilanChasse(justes, sur, rates) {
 }
 
 /* ---------- Tes cartes ---------- */
-const FAIT_DIT = { nom: "son nom", act: "ce qu'il fait", ins: "son origine", ter: "sa terminaison" };
+const FAIT_DIT = { nom: "son nom", act: "ce qu'il fait", ins: "son origine", ter: "sa terminaison" }, faitDit = (n, k) => X.sensLibre(n) && (k === "ins" || k === "ter") ? "ses deux attaches" : FAIT_DIT[k];
 let cartesPlace = 0;
 function ecranCartes() {
   Jeu.cale(E); const niv = Object.fromEntries(D.muscles.map(m => [m.n, Jeu.carte(E, m.n)])), nb = k => D.muscles.filter(m => niv[m.n] >= k).length, regions = X.REGIONS.map(r => [r[1], D.muscles.filter(m => m.r === r[0])]).filter(r => r[1].length);
@@ -175,7 +176,7 @@ function ecranCartes() {
   const o = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { o.unobserve(e.target); file.push(e.target); } vas(); }, { root: p, rootMargin: "200px" }); app.querySelectorAll(".carte-m canvas").forEach(c => o.observe(c));
 }
 function ficheCarte(n) {
-  const m = X.M[n], c = Jeu.carte(E, n), l = [...new Set(Jeu.pourMonter(E, n).map(id => FAIT_DIT[X.FAITS[id].k]))].filter(Boolean), reste = l.length ? ` Il manque : ${l.join(", ")}.` : "";
+  const m = X.M[n], c = Jeu.carte(E, n), l = [...new Set(Jeu.pourMonter(E, n).map(id => faitDit(n, X.FAITS[id].k)))].filter(Boolean), reste = l.length ? ` Il manque : ${l.join(", ")}.` : "";
   const mot = !c ? `Tu la gagnes en apprenant ce muscle. Tu le vois ici : ${X.NOM_REGION[m.r]}, palier ${m.e ? 1 : 3}.` : c === 1 ? `Pour l'argent : retrouve tout au rappel du lendemain.${reste}` : c === 2 ? `Pour l'or : sache-le encore au rappel J7.${reste}` : c === 3 ? `Pour le diamant : sache-le encore au rappel J14.${reste}` : "Tu ne l'oublieras pas de sitôt.";
   fenetre(`<div class="grande-carte r${c}">${dessin({ vue: vueDe(n), mode: "montre", n })}</div><h1>${c ? esc(m.nom) : "Carte à découvrir"}<small class="rang-c">${Jeu.CARTES[c]}</small></h1><p>${esc(mot)}</p>`, [...(c ? [{ t: "Lire sa fiche", f: () => voirMuscle(n, ecranCartes) }] : []), { t: "Fermer", lien: !!c }]); window.Trois?.monte(app);
 }
