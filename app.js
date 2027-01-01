@@ -226,6 +226,7 @@ const FONTE = (() => {
     pousse: { S: 21, B: 31, K: [5, 37], F: 6, A: [11, 20], y: 15, T: 2, vis: "dur", plie: 1 }, fente: { S: 26, B: 35, K: [9, 38], F: 11, A: [10, 20], y: 13, vis: "dur", plie: 1 },
     haut: { S: 23, B: 33, K: [4, 38], F: 5, A: [10, 17], y: 10, vis: "bien" }, lache: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 20], M: [13, 14], y: 19, vis: "bien" }, leve: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 22], M: [13, 15], vis: "bien" },
     assis: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, vis: "bien", caisse: 1, N: [8, 34] }, prend: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, caisse: 1, A2: [12, 30], N: [11, 26] }, boit: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, vis: "dort", caisse: 1, A2: [13, 27], N: [9, 22], boit: 1 },
+    coucou: { S: 23, B: 33, K: [4, 38], F: 4, A: [9, 29], M: [8, 34], y: 39, vis: "bien", A2: [11, 22], N: [11, 14] },
     couche: { S: 23, B: 33, K: [2, 36], F: 2, A: [6, 29], M: [2, 31], T: 3, vis: "dort", couche: 1 }
   };
   const FILM = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 300], ["monte", 130], ["epaule", 260], ["souffle", 260], ["epaule", 200], ["flechit", 150], ["pousse", 80], ["fente", 320], ["haut", 130], ["haut", 160, { d: 1 }], ["haut", 160], ["haut", 160, { d: 1 }], ["haut", 520, { eclat: 1 }], ["lache", 70], ["leve", 60, { y: 30 }], ["leve", 90, { y: 39, boum: 2 }], ["leve", 90, { y: 36, boum: 1 }], ["leve", 260, { y: 39 }], ["debout", 500]];
@@ -235,8 +236,8 @@ const FONTE = (() => {
   const EXPLOIT = [["epaule", 160], ["flechit", 140], ["pousse", 80], ["fente", 200], ["haut", 130], ["haut", 120, { d: 1 }], ["haut", 120], ["haut", 0, { eclat: 1 }]];
   /* Ta séance du jour est faite : assis sur sa caisse, serviette au cou, il boit. Presque immobile. */
   const REPOS = [["assis", 1600], ["assis", 130, { vis: "dort" }], ["assis", 1300], ["prend", 170], ["boit", 420], ["boit", 200, { boit: 2 }], ["boit", 260], ["boit", 200, { boit: 2 }], ["boit", 260], ["prend", 170], ["assis", 800, { vis: "souffle" }], ["assis", 1400]];
-  /* Tu reviens après une pause : il dort par terre, il t'entend, et il s'y remet. */
-  const DORT = [...[0, 1, 2, 3, 0, 1, 2, 3].map(z => ["couche", 480, { z }]), ["couche", 520, { vis: "", oh: 1 }], ["pret", 200], ["debout", 0]];
+  /* Tu reviens après une pause : il dort par terre, il t'entend, il te fait coucou en parlant, et il s'y remet. */
+  const DORT = [...[0, 1, 2, 3, 3].map(z => ["couche", 440, { z }]), ["couche", 520, { vis: "", oh: 1 }], ["pret", 200], ["coucou", 200, { parle: 1 }], ...[1, 0, 1, 0, 1, 0].map(d => ["coucou", 200, d ? { N: [14, 15] } : {}]), ["debout", 1500], ["debout", 0]];
   let g, cote = 0; const met = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || y >= H || x > 23) return; if (cote >= 0) g[y * L + 24 + x] = c; if (cote <= 0) g[y * L + 23 - x] = c; };
   const rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) met(x + i, y + j, c); };
   const membre = ([x0, y0], [x1, y1], c, l = 3) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) rect(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n) - (l > 2 ? 1 : 0), l, l > 2 ? 3 : 2, c); };
@@ -279,9 +280,9 @@ const FONTE = (() => {
   const rvb = Object.fromEntries(Object.entries(C).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]));
   const images = {}; const prepare = (kg = 20, film = FILM) => images[kg + "," + [FILM, RATE, EXPLOIT, REPOS, DORT].indexOf(film)] ||= film.map(([n, , p]) => { const { px, d } = image(n, p, kg), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
   /* Lance le film dans une toile. Il s'arrête tout seul quand la toile quitte l'écran. exploit : joué une fois, la dernière image reste. */
-  function joue(k, { choc, kg, rate, exploit, humeur } = {}) {
-    k.width = L; k.height = H; const film = exploit ? EXPLOIT : rate ? RATE : humeur === "repos" ? REPOS : humeur === "dort" ? DORT : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[exploit ? film.length - 1 : rate ? 14 : film === REPOS ? 0 : film === DORT ? 3 : 17], 0, 0);
-    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); const t = film[i][1]; if (!t) return film === DORT ? joue(k, { choc, kg }) : undefined; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
+  function joue(k, { choc, kg, rate, exploit, humeur, parle } = {}) {
+    k.width = L; k.height = H; const film = exploit ? EXPLOIT : rate ? RATE : humeur === "repos" ? REPOS : humeur === "dort" ? DORT : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) { if (film === DORT) parle?.(); return x.putImageData(l[exploit ? film.length - 1 : rate ? 14 : film === REPOS ? 0 : film === DORT ? 7 : 17], 0, 0); }
+    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); if (film[i][2]?.parle) parle?.(); const t = film[i][1]; if (!t) return film === DORT ? joue(k, { choc, kg }) : undefined; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
   }
   /* Une case de pixel art = un nombre entier de points de l'écran, sinon il est flou. large : la place, en cases par rapport à la hauteur donnée. */
   function taille(k, haut) { const dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(haut / H * dpr)) / dpr; k.style.width = L * u + "px"; k.style.height = H * u + "px"; return u; }
@@ -305,7 +306,10 @@ function annonce() {
   return `${ou}${s.sur > 1 ? ` : leçon ${s.num} sur ${s.sur}` : ""}`;
 }
 /* Son humeur montre où en est ta journée : séance faite, il se repose ; 2 jours sans venir, il dort ; sinon il s'entraîne. */
-const humeur = j => faitAuj(j) ? "repos" : E.serie.dernier != null && j - E.serie.dernier > 2 ? "dort" : "";
+const humeur = j => faitAuj(j) ? "repos" : E.serie.dernier != null && j - E.serie.dernier > 2 && reveille !== j ? "dort" : "";
+let reveille = null;   // le jour où il s'est réveillé : il ne se rendort pas à chaque retour à l'accueil
+/* Sa plaque devient une bulle, quelques secondes. Ses phrases sont écrites par Aleks. Jamais à côté d'une question. */
+function faitParler(t) { const p = $("#barre .plaque"); if (!p) return; const avant = p.innerHTML; p.className = "plaque parle"; p.innerHTML = `<i>${FONTE.nom}</i>${esc(t)}`; setTimeout(() => { p.className = "plaque"; p.innerHTML = avant; }, 4500); }
 let neuve = false;   // une nouvelle version est prête : on passe dessus en revenant à l'accueil, jamais au milieu d'une question
 function accueil() {
   if (neuve) return location.reload();
@@ -314,7 +318,7 @@ function accueil() {
   ${boutonSerie(j)}<button class="avance" id="progres" aria-label="Où tu en es : ${pr.appris} % du programme appris. Voir le détail"><span>${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${pr.appris} % du programme</span>${I.va}${jauge2(pr)}</button>
   <div class="salle">${monCorps(n => X.eclat(E, n, j), -.24)}${Object.keys(X.M).filter(n => X.eclat(E, +n, j)).length < 10 ? `<p class="dit-corps">Un muscle appris devient <b>rouge</b></p>` : ""}<button class="ma-barre" id="barre" aria-label="${FONTE.nom} soulève ta barre : ${Jeu.kg(kg)}. Voir le détail"><b class="plaque"><i>${FONTE.nom}</i>${Jeu.kg(kg)}</b><canvas class="fonte" aria-hidden="true"></canvas></button></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="trois-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button><button class="option" id="jouer">${I.jouer}<span>Jouer<small>${prete ? `<b class="du">Mystère prêt</b>` : "5 jeux"}</small></span></button></div></section>`);
   surClic("#progres", ecranProgres); surClic("#fiches", () => ecranFiches()); surClic("#zones", ecranReviser); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie()); surClic("#jouer", ecranJouer); surClic("#barre", () => ecranBarre());
-  const f = $(".fonte"), u = FONTE.taille(f, FONTE.H * Math.min(2.5, $(".salle").clientHeight / 150)); f.parentNode.style.bottom = -u + "px"; FONTE.joue(f, { kg, humeur: humeur(j), choc: () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
+  const f = $(".fonte"), u = FONTE.taille(f, FONTE.H * Math.min(2.5, $(".salle").clientHeight / 150)); f.parentNode.style.bottom = -u + "px"; FONTE.joue(f, { kg, humeur: humeur(j), parle: () => { reveille = j; faitParler("Content de te revoir, buddy."); }, choc: () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
 }
 
 /* ---------- Où tu en es ---------- */
