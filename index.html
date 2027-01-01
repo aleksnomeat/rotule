@@ -40,6 +40,13 @@
 <script src="ecrans-jeu.js"></script>
 <script src="visite.js"></script>
 <script src="app.js"></script>
+<script>/* Un téléphone trop vieux ne sait pas lire Rotule, et la page resterait vide : on lui dit quoi faire. Écrit à l'ancienne exprès, pour qu'il sache lire ceci. */
+window.addEventListener("load", function () {
+  var a = document.getElementById("app"); if (a.firstChild) return;
+  a.innerHTML = '<div style="padding:80px 24px;text-align:center"><h1>Rotule ne s\'ouvre pas</h1><p style="margin:16px 0 28px">Recharge la page. Si ça recommence, mets ton téléphone à jour. Il faut iOS 15 ou plus, ou un Chrome récent.</p><button type="button" id="encore" style="width:100%;padding:18px;border:0;border-radius:14px;background:#4A2568;color:#fff;font-size:18px;font-weight:700">Recharger</button></div>';
+  document.getElementById("encore").onclick = function () { location.reload(); };
+});
+</script>
 <script src="corps3d.js" async></script>
 <script src="taches3d.js" async></script>
 </body>
