@@ -23,7 +23,9 @@ const Visite = (() => {
   }
   const en3d = () => !!(window.Trois && Trois.pret3() && window.CORPS3D);
   /* L'image d'une fiche : la même 3D, arrêtée sur un muscle. Appelée par trois.js quand l'écran se monte. */
-  function monte(boite, d) { const x = X.ENS[place(d.n).ens]; Trois.visite(boite, { ...decor(x), m: d.mode === "pose" ? [...avant(d.n), d.n] : [d.n] }, { pret: j => j.va(d.mode === "pose" ? enPose(d.n) : enAttache(d.n), true) }); }
+  function monte(boite, d) { const x = X.ENS[place(d.n).ens]; carte = null; Trois.visite(boite, { ...decor(x), m: d.mode === "pose" ? [...avant(d.n), d.n] : [d.n] }, { pret: (j, refait) => { carte = { j, n: d.n, boite }; if (!refait) j.va(d.mode === "pose" ? enPose(d.n) : { ...enAttache(d.n), cache: d.cache }, true); } }); }
+  /* Une flashcard se retourne : même image, même angle, et l'os se colore là où le muscle s'attache. bout : « ins », « ter », ou rien pour les deux. */
+  let carte = null; const revele = bout => { if (!carte?.boite.isConnected) return false; carte.j.va({ ...enAttache(carte.n), bout }); return true; };
   let refais = null;   // la 3D arrive après l'écran, ou revient après une panne : on refait l'image en cours
   /* o.libre : la visite entière, depuis « Lire » ou le chemin. Sinon, un morceau au début d'une leçon (v = « os » ou « muscles »). */
   function ecran(x, v, o) {
@@ -57,6 +59,6 @@ const Visite = (() => {
     remettre("ensembles"); surClic("#ret", () => ecranFiches()); app.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { garderPlace("ensembles"); entiere(b.dataset.e, liste); });
   }
   const entiere = (id, retour) => ecran(X.ENS[id], "os muscles attaches touche", { libre: true, quitter: retour, suite: retour });
-  return { ecran, entiere, liste, monte, pas, enPose, enAttache, decor };
+  return { ecran, entiere, liste, monte, revele, pas, enPose, enAttache, decor };
 })();
 window.Visite = Visite;   // trois.js l'appelle pour l'image d'une fiche

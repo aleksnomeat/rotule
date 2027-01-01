@@ -348,6 +348,7 @@ h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris)
 /* ta barre */
 .barre-e .bat{animation:entre .26s var(--sort) backwards,bondit .34s 1.14s ease-out} @keyframes bondit{40%{scale:1.1}} .barre-e .fonte{flex:none;margin:0 auto 8px} .vers{flex:none;display:grid;gap:7px;font-size:15.5px;padding-bottom:12px} .vers .barre2{height:12px;border-radius:9px}
 .echelle{list-style:none;margin:0 0 10px;padding:0;flex:1;min-height:0} .echelle li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:2px solid var(--trait);color:var(--gris);font-variant-numeric:tabular-nums} .echelle .fait{color:var(--ardoise)} .echelle .ici{background:var(--violet);color:#fff;border-radius:12px;border-color:transparent;font-weight:700}
+.trois-choix.quatre{grid-template-columns:1fr 1fr 1.18fr 1.18fr;gap:7px} .quatre .option{font-size:14.5px;letter-spacing:-.01em;min-width:0} .quatre small{font-size:12.5px;letter-spacing:0} @media (max-width:374px){.trois-choix.quatre{gap:5px;margin-left:-6px;margin-right:-6px} .quatre .option{font-size:13px} .quatre small{font-size:11.5px}}
 @media (max-height:600px){.trois-choix{margin:12px 0 2px} .trois-choix .option{min-height:74px;padding:6px 2px} .detail{gap:3px;padding:6px 0 8px;font-size:14.5px} .lu{height:126px;padding-top:7px} .lu .option{min-height:46px;padding:4px 10px} .lu p b{font-size:17px} .lu p small{font-size:14px;line-height:1.25} .regles{gap:6px;font-size:15.5px;margin:8px 0} .regles.grandes{margin-top:14px;gap:10px} .grille-m{font-size:15px;line-height:1.12} .relie{gap:7px 12px} .relie .rep{min-height:70px;padding:6px 10px;font-size:14.5px;line-height:1.22}}
 @media (max-width:350px){.carte-m{font-size:10.9px} .grand{padding:8px 12px;gap:12px;font-size:20px} .stats{gap:12px;font-size:14.5px}}
 @media (max-height:760px){.grands{gap:8px} .grand{min-height:62px;padding-top:6px;padding-bottom:6px}} @media (max-height:600px){.flamme{height:48px} .score{font-size:48px} .gains{margin:8px 0} .gains div{padding:7px 2px} .grands{gap:6px;padding-bottom:4px} .grand{min-height:54px;padding-top:3px;padding-bottom:3px;font-size:18px} .grand small{font-size:14.5px;margin-top:1px} .grand svg{width:32px;height:32px}}
@@ -376,3 +377,26 @@ h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris)
 .os-v{height:100%;display:grid;place-content:center;gap:10px;color:#E9E4DA;font-size:20px;font-weight:650;text-align:center;list-style:none;padding:0;margin:0}
 .etape .voir{margin-left:auto;flex:none;color:var(--violet)} .etape .sauter{display:block;margin:8px 0 2px} .etape .sauter+.voir{margin-left:auto}
 @media (max-height:700px){.dit-v{padding:8px 4px 8px} .liens-v p{font-size:14.5px;line-height:1.26} .parts button{min-height:40px}}
+
+/* ---------- Les flashcards ----------
+   La carte est mesurée avant d'arriver : sa hauteur est celle du côté le plus long. Quand elle se retourne, l'image au-dessus et les boutons dessous ne bougent pas d'un pixel. */
+.flash{flex:none;min-height:172px;max-height:34vh;display:flex;flex-direction:column;gap:6px;text-align:center;background:var(--papier);border:2px solid var(--trait);border-radius:var(--r);padding:12px 16px;margin-bottom:12px;overflow:hidden;cursor:pointer;touch-action:manipulation}
+.flash>:first-child{margin-top:auto} .flash>:last-child{margin-bottom:auto} .flash.mesure{position:absolute;visibility:hidden;left:16px;right:16px;min-height:0;max-height:none;margin:0}
+.flash>small{font-size:15px;line-height:1.25;font-weight:650;color:var(--violet)} .flash .q{font-size:23px;font-weight:750;line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.flash.dos{background:var(--lilas);border-color:transparent;cursor:default}
+.flash .r{font-size:24px;font-weight:800;line-height:1.2;letter-spacing:-.01em;text-wrap:balance} .flash .r .plan{vertical-align:3px;margin-left:4px} .flash .bout+.bout{margin-top:7px} .flash .bout .pastille{vertical-align:1px}
+.flash .r:has(.bout){font-size:20px;font-weight:700;letter-spacing:0} .flash .gestes{text-align:left;font-size:17px;font-weight:650;letter-spacing:0} .flash .gestes .plan{margin:0;vertical-align:0}
+.flash .aide-f{font-size:15.5px;line-height:1.3;color:var(--gris);text-wrap:balance}
+.flash[data-serre="1"] .r{font-size:19px} .flash[data-serre="1"] .aide-f{font-size:14.5px} .flash[data-serre="1"] .q{font-size:20px}
+.flash[data-serre="2"]{gap:4px;padding:8px 12px} .flash[data-serre="2"] .r{font-size:17px} .flash[data-serre="2"] :is(.aide-f,small,.gestes){font-size:14.5px;line-height:1.22} .flash[data-serre="2"] .q{font-size:18.5px}
+.flash[data-serre="3"]{gap:3px;padding:6px 10px} .flash[data-serre="3"] .r{font-size:15.5px;line-height:1.17} .flash[data-serre="3"] :is(.aide-f,small,.gestes){font-size:13.5px;line-height:1.18} .flash[data-serre="3"] .q{font-size:17px}
+.flash[data-serre="4"]{gap:2px;padding:4px 10px} .flash[data-serre="4"] .r{font-size:14px;line-height:1.15} .flash[data-serre="4"] :is(.aide-f,small,.gestes){font-size:12.5px;line-height:1.13}
+.bas-f{display:flex;gap:10px;flex:none;height:70px} .bas-f .gros{min-height:0;height:66px;padding:6px 8px;line-height:1.2;flex:1 1 0;width:auto}
+.gros.non{background:var(--papier);color:var(--ardoise);box-shadow:inset 0 0 0 2px var(--trait),0 4px 0 var(--trait)} .gros.non:active{box-shadow:inset 0 0 0 2px var(--trait),0 1px 0 var(--trait)} .gros.non small{color:var(--gris);opacity:1}
+:is(.flash-choix,.prio) .image{flex:1 1 0;min-height:0;display:flex;justify-content:center} :is(.flash-choix,.prio) .image>*{height:100%}
+.prio .image{padding:8px 0} .prio .grands{flex:none} .prio .grand{flex:none;min-height:92px} @media (max-height:640px){.prio .image{display:none} .prio .grands{flex:1} .prio .grand{flex:1 1 0}}
+.option.large{width:100%;margin:10px 0 4px}
+.puces{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;flex:none;margin-top:12px} .puces.quoi [data-fk=bouts]{grid-column:span 2}
+.puce{min-height:46px;border:2px solid var(--trait);background:var(--papier);border-radius:14px;padding:4px 6px;font-weight:650;font-size:15.5px;line-height:1.12} .puce[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff} .puce:disabled{background:none;color:var(--gris)}
+.su-f{flex:none;padding:12px 2px 12px;font-size:15.5px;color:var(--gris);font-variant-numeric:tabular-nums} .su-f b{color:var(--ardoise)} .su-f .barre2{margin-top:6px}
+@media (max-height:740px){.flash{min-height:150px}} @media (max-height:620px){.flash{min-height:128px;margin-bottom:9px;padding:9px 12px} .flash .q{font-size:20px} .flash .r{font-size:21px} .bas-f{height:62px} .bas-f .gros{height:58px} .puces{gap:5px;margin-top:8px} .puce{min-height:42px;font-size:14.5px} .su-f{padding:8px 2px}}
