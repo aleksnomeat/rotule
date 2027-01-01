@@ -141,7 +141,7 @@ function ecranCorps(n) {
   };
   const va = k => { g.montre(k); dit({ n: k }); };
   repos(); surClic("#ret", () => { laisse = null; ecranJouer(); });
-  surClic("#loupe", () => { fenetre(`<h1>Trouve un muscle</h1><div class="mystere">${champNom("Son nom")}</div>`, [{ t: "Annuler", lien: true }]); branche(() => [], k => { $(".fenetre")?.remove(); if (g) va(k); }); $("#nom").focus(); });
+  surClic("#loupe", () => { fenetre(`<h1>Trouve un muscle</h1><div class="mystere">${champNom("Son nom")}</div>`, [{ t: "Annuler", lien: true }]); branche(() => [], k => { $(".fenetre")?.remove(); if (g) va(k); }); $("#nom").focus({ preventScroll: true }); });
   corpsLibre({ touche: p => dit(p), pret: (x, rendue) => { g = x; if (rendue) return; if (n) { laisse ? g.reprend(laisse) : g.montre(n); dit({ n }); } laisse = null; } });
 }
 /* La chasse : un nom, 10 fois. On touche le muscle sur le corps. */
@@ -182,14 +182,15 @@ function ficheCarte(n) {
 }
 
 /* ---------- Ta barre ---------- */
-/* fete : elle vient de passer un cap, on le fête puis on continue */
-function ecranBarre(fete) {
+/* fete : elle vient de passer un cap, on le fête puis on continue. avant : ce qu'elle pesait avant la leçon */
+function ecranBarre(fete, avant) {
   const kg = Jeu.cale(E).barre.max, r = Jeu.rang(kg), suiv = Jeu.RANGS[r + 1], de = Jeu.RANGS[r][0]; if (fete) son([[392, 0], [523, .1], [659, .2], [784, .3], [1047, .44]]);
-  montre(`<section class="ecran centre barre-e">${fete ? '<div class="pousse"></div>' : enTete("Ta barre")}<canvas class="fonte pose" aria-hidden="true"></canvas><p class="score${fete ? " bat" : ""}">${String(kg).replace(".", ",")}<span style="font-size:26px;letter-spacing:0"> kg</span></p><h1>${Jeu.RANGS[r][1]}</h1>
+  montre(`<section class="ecran centre barre-e">${fete ? '<div class="pousse"></div>' : enTete("Ta barre")}<canvas class="fonte pose" aria-hidden="true"></canvas><p class="score${fete ? " bat" : ""}"><b>${String(kg).replace(".", ",")}</b><span style="font-size:26px;letter-spacing:0"> kg</span></p><h1>${Jeu.RANGS[r][1]}</h1>
   <p class="doux" style="padding:4px 0 12px">${fete ? "Ta barre passe un cap. C'est ce que tu sais, en kilos." : "C'est ce que tu sais, en kilos. Un fait encore su au rappel J7 compte à fond. Elle ne redescend jamais."}</p>
   ${suiv ? `<div class="vers"><span>Prochain cap : <b>${suiv[1]}, ${suiv[0]} kg</b></span><i class="barre2"><i class="r" style="width:${Math.max(3, 100 * (kg - de) / (suiv[0] - de))}%"></i></i></div>` : ""}
   ${fete ? '<div class="pousse"></div>' : `<ol class="echelle defile">${Jeu.RANGS.map(([k, nom], i) => `<li class="${i < r ? "fait" : i === r ? "ici" : ""}"><span>${nom}</span><b>${k} kg</b></li>`).join("")}</ol>`}
   <button class="gros" id="go">${fete ? "Continuer" : "Montrer à un pote"}</button>${fete ? `<button class="lien" id="part">Montrer à un pote</button>` : ""}</section>`);
+  if (fete && avant < kg) compte($(".score b"), avant, kg, x => String(ronds(avant, kg)(x)).replace(".", ","), 900, 260);
   const f = $(".fonte"); FONTE.taille(f, innerHeight < 620 ? 94 : innerHeight < 740 ? 118 : 165); FONTE.joue(f, { kg, choc: () => $(".score")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
   const montrer = s => () => partage(`Ma barre Rotule : ${Jeu.kg(kg)}. Rang : ${Jeu.RANGS[r][1]}. Chaque kilo, c'est un bout du corps humain que je connais. Et toi, tu soulèves combien ? ${adresse()}`, $(s));
   surClic("#ret", accueil); if (fete) { surClic("#go", fete); surClic("#part", montrer("#part")); } else surClic("#go", montrer("#go")); $(".echelle .ici")?.scrollIntoView({ block: "center" });

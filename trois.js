@@ -20,14 +20,16 @@ function remonte() {
 document.addEventListener("visibilitychange", () => setTimeout(repare, 200));
 let gl, prog, prog2, prog3, u = {}, u2 = {}, u3 = {}, tampons, boule, ecran, cache, vue = null, demande = 0;
 
-const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat3 rot; uniform vec3 oc, ech; varying vec3 vn, vp; varying float vh;
-void main(){ vec3 q = oc + p * ech; vn = rot * (n * sign(ech)); vp = p; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
+/* elan : de combien le muscle gonfle (mm), où commence son ventre, 1 / sa longueur. Les deux bouts ne bougent pas. axv et pdv : le même axe que dans l'autre ombreur, à part, car un iPhone ancien n'y compte pas avec la même précision. */
+const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat3 rot; uniform vec3 oc, ech, axv, pdv, elan; varying vec3 vn, vp, vw; varying float vh;
+void main(){ vec3 a = p; if (elan.x != 0.) a += n * elan.x * sin(3.1416 * clamp((dot(p - pdv, axv) - elan.y) * elan.z, 0., 1.));
+ vec3 q = oc + a * ech; vn = rot * (n * sign(ech)); vp = p; vw = q; vh = q.z; gl_Position = m * vec4(q, 1.); }`;
 const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 vn, vp; varying float vh; uniform vec4 teinte, bouts; uniform vec3 axe, pied, tendon; uniform float fibre, plat, sens;
+varying vec3 vn, vp, vw; varying float vh; uniform vec4 teinte, bouts, onde, lueur, feu; uniform vec3 axe, pied, tendon, coule; uniform float fibre, plat, sens, nuit;
 void main(){ if (plat > .5) { gl_FragColor = teinte; return; }
  vec3 n = normalize(vn); if (gl_FrontFacing != (sens > 0.)) n = -n;
  float cle = max(dot(n, normalize(vec3(-.45, -.75, .5))), 0.), douce = max(dot(n, normalize(vec3(.8, -.35, .1))), 0.), ciel = .5 + .5 * n.z, bord = pow(1. - max(-n.y, 0.), 3.);
@@ -35,6 +37,10 @@ void main(){ if (plat > .5) { gl_FragColor = teinte; return; }
  if (fibre > .5) { vec3 d = vp - pied; float h = dot(d, axe); d -= axe * h; float a = atan(d.y, d.x + .001); float s = sin(a * 34. + sin(vh * .035) * .8) * .5 + sin(a * 71. + vh * .02) * .3;
   k = mix(k * (1. + .1 * s), tendon * (1. + .05 * s), max(1. - smoothstep(bouts.x, bouts.y, h + s * 3.), smoothstep(bouts.z, bouts.w, h + s * 3.))); }
  vec3 l = k * (.34 + .16 * ciel + .62 * cle + .2 * douce); l += vec3(.10) * pow(cle, 14.); l = mix(l, l * .62, bord * .55);
+ l *= nuit;
+ if (lueur.a > 0.) { float e = (distance(vw, onde.xyz) - onde.w) / (26. + onde.w * .12); l += lueur.rgb * lueur.a * (.45 + .75 * max(-n.y, 0.)) * exp(-e * e); }
+ if (feu.a > 0.) l += feu.rgb * feu.a * (.16 + .95 * pow(1. - max(-n.y, 0.), 2.));
+ if (coule.z > 0.) { float e = (dot(vp - pied, axe) - coule.x) / coule.y; l += vec3(1., .96, .88) * coule.z * exp(-e * e); }
  gl_FragColor = vec4(l * teinte.a, teinte.a); }`;
 
 /* Le trait autour des muscles : chaque muscle est peint avec son numéro dans une image cachée, puis on noircit là où le numéro change. */
@@ -62,7 +68,14 @@ function lis(id) {
   // l'axe des fibres : d'un bout à l'autre de la pièce, dans son sens le plus long
   const k = b.map(x => x[1] - x[0]).reduce((m, x, i, l) => x > l[m] ? i : m, 0), h = b[k][1] - b[k][0], bout = f => { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < p.length; i += 3) if (f((p[i + k] - b[k][0]) / h)) { m[0] += p[i]; m[1] += p[i + 1]; m[2] += p[i + 2]; n++; } return m.map(x => x / n); };
   const lo = bout(t => t < .3), hi = bout(t => t > .7), d = hi.map((x, i) => x - lo[i]), l = Math.hypot(...d);
-  const axe = d.map(x => x / l); return lues[id] = { p, ix, b, axe, pied: lo, bouts: !LONGS.includes(+id) ? LOIN : tendons(p, ix, axe, lo) };
+  const axe = d.map(x => x / l), bouts = !LONGS.includes(+id) ? LOIN : tendons(p, ix, axe, lo); let h0 = 1e9, h1 = -1e9; for (let i = 0; i < p.length; i += 3) { const v = (p[i] - lo[0]) * axe[0] + (p[i + 1] - lo[1]) * axe[1] + (p[i + 2] - lo[2]) * axe[2]; if (v < h0) h0 = v; if (v > h1) h1 = v; }
+  return lues[id] = { p, ix, b, axe, pied: lo, bouts, ventre: [Math.max(h0, bouts[1]), h1] };
+}
+/* L'épaisseur moyenne d'un muscle, en mm : son volume partagé sur la moitié de sa peau. Un gros muscle gonfle plus qu'un petit. */
+function epaisseur(n) {
+  const x = lis(n); if (x.ep) return x.ep; const { p, ix } = x; let v = 0, a = 0;
+  for (let i = 0; i < ix.length; i += 3) { const [A, B, C] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], u = [0, 1, 2].map(k => p[B + k] - p[A + k]), w = [0, 1, 2].map(k => p[C + k] - p[A + k]), q = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; v += (q[0] * (p[A] - x.pied[0]) + q[1] * (p[A + 1] - x.pied[1]) + q[2] * (p[A + 2] - x.pied[2])) / 6; a += Math.hypot(...q) / 2; }
+  return x.ep = Math.max(1, Math.min(18, 2 * Math.abs(v) / a));
 }
 /* Les muscles qui finissent par un long tendon vers le bas : là où le modèle devient fin, il est peint clair. Mesuré tranche par tranche. C'est un repère pour l'œil, jamais une question. */
 const LONGS = [36, 38, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 76, 77, 81, 82, 83, 87, 91, 95];
@@ -78,13 +91,13 @@ function tendons(p, ix, a, o) {
   const long = l => { let k = 0; while (k < N * .45 && l[k] < gros * .2) k++; return k; }, bas = long(f), r = LOIN.slice();
   if (bas >= 3) { r[0] = h0 + (bas - 1.5) * e; r[1] = h0 + (bas + 1.5) * e; } return r;
 }
-const piece = id => tampons[id] ||= (x => ({ axe: x.axe, pied: x.pied, bouts: x.bouts, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }))(lis(id));
+const piece = id => tampons[id] ||= (x => ({ axe: x.axe, pied: x.pied, bouts: x.bouts, ventre: x.ventre, v: tampon(gl.ARRAY_BUFFER, x.p), n: tampon(gl.ARRAY_BUFFER, normales(x.p, x.ix)), i: tampon(gl.ELEMENT_ARRAY_BUFFER, x.ix), nb: x.ix.length }))(lis(id));
 function pret() {
   if (gl) return true; if (perdue) toile();
   try {
     gl = c.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) return false;
     prog = gl.createProgram(); gl.attachShader(prog, ombreur(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, ombreur(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "n"); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error("lien");
-    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens", "bouts", "tendon"]) u[k] = gl.getUniformLocation(prog, k); gl.uniform3fv(u.tendon, C_TENDON);
+    gl.useProgram(prog); for (const k of ["m", "oc", "ech", "rot", "teinte", "axe", "pied", "fibre", "plat", "sens", "bouts", "tendon", "axv", "pdv", "elan", "onde", "lueur", "feu", "coule", "nuit"]) u[k] = gl.getUniformLocation(prog, k); gl.uniform3fv(u.tendon, C_TENDON); sale = true; habille();
     prog2 = gl.createProgram(); gl.attachShader(prog2, ombreur(gl.VERTEX_SHADER, VS2)); gl.attachShader(prog2, ombreur(gl.FRAGMENT_SHADER, FS2)); gl.bindAttribLocation(prog2, 0, "p"); gl.linkProgram(prog2); if (!gl.getProgramParameter(prog2, gl.LINK_STATUS)) throw Error("lien 2"); for (const k of ["im", "pas", "fort"]) u2[k] = gl.getUniformLocation(prog2, k); cache = null; prog3 = null;
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); tampons = {};
     const s = [], ix = [], N = 14; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const a = Math.PI * i / N, b = 2 * Math.PI * j / N; s.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)); if (i < N && j < N) { const k = i * (N + 1) + j; ix.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } }
@@ -100,10 +113,21 @@ function rotation(vue) {
   return [X.map((x, i) => c3 * x - s3 * Y[i]), X.map((x, i) => s3 * x + c3 * Y[i]), Z];
 }
 function matrice([X, Y, Z], w, h, vue) {
-  const H = Math.max(vue.haut, vue.large * h / w), sy = 2 / H, sx = sy * h / w, p = .0011, q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
-  return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X) + (vue.cote || 0), -sy * d(Z), -p * d(Y), 1]);
+  const bas = vue.bas || 0, H = Math.max(vue.haut, vue.large * h * (1 - bas) / w), sy = 2 * (1 - bas) / H, sx = sy * h / w, p = .0011,   // bas : la part cachée en bas de l'image
+     q = vue.centre, d = L => L[0] * q[0] + L[1] * q[1] + L[2] * q[2];
+  return new Float32Array([sx * X[0], sy * Z[0], p * Y[0], 0, sx * X[1], sy * Z[1], p * Y[1], 0, sx * X[2], sy * Z[2], p * Y[2], 0, -sx * d(X) + (vue.cote || 0), bas - sy * d(Z), -p * d(Y), 1]);
 }
+/* Ce que le moment en cours fait à une pièce. vue.fx = { sur: pièce → { gonfle, feu, coule, pas }, nuit, onde, lueur }. Sans moment, tout est remis à plat une fois, puis on n'y touche plus. */
+let sale = true;
+function habille(o) {
+  const f = vue && vue.fx; if (!f && !sale) return; const e = f && f.sur.get(o); sale = !!f;
+  gl.uniform1f(u.nuit, !f || e ? 1 : f.nuit); gl.uniform4fv(u.onde, f ? f.onde : RIEN); gl.uniform4fv(u.lueur, f ? f.lueur : RIEN); gl.uniform4fv(u.feu, e && e.feu || RIEN); gl.uniform3fv(u.coule, e && e.coule || RIEN3);
+  if (e && e.gonfle && o.ventre) { gl.uniform3f(u.elan, e.gonfle, o.ventre[0], 1 / (o.ventre[1] - o.ventre[0])); gl.uniform3fv(u.axv, o.axe); gl.uniform3fv(u.pdv, o.pied); } else gl.uniform3fv(u.elan, RIEN3);
+  return e;
+}
+const RIEN = [0, 0, 0, 0], RIEN3 = [0, 0, 0];
 function trace(o, teinte, fibre, plat, oc = [0, 0, 0], ech = [1, 1, 1], de = 0, nb = o.nb) {   // de, nb : une partie seulement de la pièce (un chef du muscle)
+  const e = habille(o); if (e && e.pas) oc = oc.map((x, i) => x + e.pas[i]);
   gl.uniform4fv(u.teinte, teinte); gl.uniform1f(u.fibre, fibre ? 1 : 0); gl.uniform1f(u.plat, plat ? 1 : 0); gl.uniform1f(u.sens, ech[0]); gl.uniform3fv(u.axe, o.axe); gl.uniform3fv(u.pied, o.pied); if (fibre) gl.uniform4fv(u.bouts, o.bouts); gl.uniform3fv(u.oc, oc); gl.uniform3fv(u.ech, ech);
   gl.bindBuffer(gl.ARRAY_BUFFER, o.v); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.n); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.i); gl.drawElements(gl.TRIANGLES, nb, gl.UNSIGNED_SHORT, de * 2);
 }
@@ -116,7 +140,7 @@ function peins() {
   const r = c.getBoundingClientRect(), d = Math.min(vue.deux ? 2 : 3, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); miniature(d);
   const passe = f => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!vue.double) { gl.viewport(0, 0, w, h); return f(w); } const m = w >> 1, tour = vue.tour; gl.viewport(0, 0, m, h); f(m); gl.viewport(m, 0, m, h); vue.tour = tour + Math.PI; f(m); vue.tour = tour; gl.viewport(0, 0, w, h); };
-  passe(vue.scene || scene); if (vue.pleins.length && !vue.vite) contours(passe, w, h, d); etiquettes(r);
+  passe(vue.scene || scene); if (vue.pleins.length && !vue.vite && !vue.lent) contours(passe, w, h, d); etiquettes(r);
 }
 function camera(large, haut = vue.basse || c.height, v = vue) { const rot = rotation(v); gl.uniformMatrix4fv(u.m, false, matrice(rot, large, haut, v)); gl.uniformMatrix3fv(u.rot, false, [0, 1, 2].flatMap(i => rot.map(l => l[i]))); }
 /* Une image cachée, de la taille de la toile, où chaque pièce est peinte avec son numéro. */
@@ -136,11 +160,11 @@ function contours(passe, w, h, d) {
 /* Le petit corps dans un coin : il montre où on est. Peint à part, puis recopié dans sa case. */
 function miniature(d) {
   const m = vue.carte; if (!m || !m.pret || Math.abs(m.tour - vue.tour) < .05) return; m.tour = vue.tour;
-  const w = Math.round(m.l1 * d), h = Math.round(m.h1 * d); if (w > c.width || h > c.height) return; m.k.width = w; m.k.height = h;
+  const w = Math.round(m.l1 * d), h = Math.round(m.h1 * d); if (w > c.width || h > c.height) return; const fx = vue.fx; vue.fx = null; m.k.width = w; m.k.height = h;
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.viewport(0, 0, w, h); camera(w, h, { tour: vue.tour, tour0: vue.tour, pente: 0, centre: [G().midi, -75, G().min[2] + 860], haut: 1800, large: 700 });
   for (const k of CORPS) os(k, [.62, .58, .54, 1]); gl.clear(gl.DEPTH_BUFFER_BIT); for (const n of m.l) trace(piece(n), [...MUSCLE.map(x => Math.min(1, x * 1.35)), 1], false); for (const k of m.os) os(k, [...C_OSVU, 1]);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clear(gl.DEPTH_BUFFER_BIT); trace(boule, [.98 * .3, .72 * .3, .35 * .3, .3], false, true, m.centre, Array(3).fill(m.r)); gl.disable(gl.BLEND);
-  m.k.getContext("2d").drawImage(c, 0, c.height - h, w, h, 0, 0, w, h);
+  m.k.getContext("2d").drawImage(c, 0, c.height - h, w, h, 0, 0, w, h); vue.fx = fx;
 }
 function prepare(v, boite) {   // les os qui manquent se chargent petit à petit, sans bloquer l'écran
   const r = boite.getBoundingClientRect(); if (v.double || r.height < 165) return; const h1 = r.height < 240 ? 97 : 128, l1 = h1 === 97 ? 44 : 58; const k = document.createElement("canvas"); k.className = "carte"; k.setAttribute("aria-hidden", "true");
@@ -152,12 +176,19 @@ function prepare(v, boite) {   // les os qui manquent se chargent petit à petit
 }
 /* Où tombe un point du corps à l'écran, en pixels de la case. */
 function ou(p, r) { const m = matrice(rotation(vue), r.width, r.height, vue), f = i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]; return [(f(0) + 1) / 2 * r.width, (1 - f(1)) / 2 * r.height]; }
+const vu = r => r.height * (1 - (vue.bas || 0));   // la hauteur qu'on voit vraiment
 function etiquettes(r) {
-  if (vue.visite) return pancartes(r);
-  let avant = null; for (const e of vue.noms || []) { let [x, y] = ou(e.p, r); const l = e.el.offsetWidth / 2 + 6; x = Math.max(l, Math.min(r.width - l, x)); y = Math.max(18, Math.min(r.height - 18, y)); if (avant && Math.abs(avant[1] - y) < 32 && Math.abs(avant[0] - x) < avant[2] + l) y = avant[1] + (y >= avant[1] && avant[1] < r.height - 50 ? 32 : -32); e.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; avant = [x, y, l]; }
+  if (vue.visite) return pancartes(r); const hv = vu(r);
+  // le nom se pose au-dessus du muscle (ou dessous), avec une petite pointe : il ne cache jamais ce qu'il montre
+  let avant = null; for (const e of vue.noms || []) {
+    const q = e.pts.map(p => ou(p, r)).filter(([x, y]) => x > 0 && y > 0 && x < r.width && y < hv), l = e.el.offsetWidth / 2 + 6; if (!q.length) { const [x, y] = ou(e.p, r); q.push([x, y]); }
+    const haut = Math.min(...q.map(a => a[1])), bas = Math.max(...q.map(a => a[1])), dessus = haut > 44 || hv - bas < 44, y0 = dessus ? haut : bas, bout = q.filter(a => Math.abs(a[1] - y0) < 9), vise = bout.reduce((s, a) => s + a[0], 0) / bout.length;
+    const x = Math.max(l, Math.min(r.width - l, vise)); let y = Math.max(18, Math.min(hv - 18, dessus ? haut - 23 : bas + 23)); if (avant && Math.abs(avant[1] - y) < 32 && Math.abs(avant[0] - x) < avant[2] + l) y = avant[1] + (y >= avant[1] && avant[1] < hv - 50 ? 32 : -32);
+    e.el.classList.toggle("bas", !dessus); e.el.style.setProperty("--vise", Math.max(14 - l, Math.min(l - 14, vise - x)) + "px"); e.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; avant = [x, y, l]; }
 }
+/* l = [[muscle, classe, autre]] ; autre : le même muscle, de l'autre côté du corps. */
 function nomme(l) {
-  for (const e of vue.noms || []) e.el.remove(); vue.noms = l.map(([n, cl]) => { const p = lis(n).p, m = [0, 0, 0]; for (let i = 0; i < p.length; i++) m[i % 3] += p[i] * 3 / p.length; const el = document.createElement("span"); el.className = "nom3d " + cl; el.textContent = window.Moteur.M[n].nom; c.parentNode.append(el); return { el, p: m }; });
+  for (const e of vue.noms || []) e.el.remove(); vue.noms = l.map(([n, cl, autre]) => { const p = lis(n).p, m = [0, 0, 0], pts = [], saut = Math.max(1, Math.ceil(p.length / 3 / 160)) * 3; for (let i = 0; i < p.length; i++) m[i % 3] += p[i] * 3 / p.length; for (let i = 0; i < p.length; i += saut) pts.push([p[i], p[i + 1], p[i + 2]]); if (autre) for (const q of [m, ...pts]) q[0] = 2 * G().midi - q[0]; const el = document.createElement("span"); el.className = "nom3d vise " + cl; el.textContent = window.Moteur.M[n].nom; c.parentNode.append(el); return { el, p: m, pts }; });
 }
 function scene(large) {
   camera(large);
@@ -165,10 +196,10 @@ function scene(large) {
   for (const n of vue.pleins) { const t = [...(vue.marques[n] || vue.teintes[n]), 1]; trace(piece(n), t, true); if (vue.deux) gauche(n, t, false, true); }
   for (const k of vue.suites || []) { const t = [...(vue.deux ? C_IVOIRE : vue.gris ? [.52, .48, .52] : C_TENDON), 1]; trace(piece(k), t); if (vue.deux) gauche(k, t); }
   for (const o of vue.rubans) trace(o, [...(vue.deux ? C_IVOIRE : C_RUBAN), 1]);
-  if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52));
+  const bat = 1 + .7 * (vue.fx?.bat || 0); if (!vue.dessus) for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 52 * bat));
   // en transparence : les os qui cacheraient le muscle, et les muscles voisins
   if (vue.voiles.length || vue.osVoiles.length) { const tout = f => { for (const k of vue.osVoiles) os(k, f(C_OS, .3)); for (const n of vue.voiles) trace(piece(n), f(vue.un ? VOISIN : vue.teintes[n], .26)); }; gl.colorMask(false, false, false, false); tout(() => [0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); tout((k, a) => [...k, a]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
-  if (vue.dessus) { gl.clear(gl.DEPTH_BUFFER_BIT); for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 46)); }   // le point d'une articulation est entre les os : on le montre à travers
+  if (vue.dessus) { gl.clear(gl.DEPTH_BUFFER_BIT); for (const p of vue.points) trace(boule, [...C_VIOLET, 1], false, false, p, Array(3).fill(vue.haut / 46 * bat)); }   // le point d'une articulation est entre les os : on le montre à travers
   // le muscle choisi se voit aussi à travers ceux qui le cachent
   if (vue.rayon && vue.pleins.includes(vue.rayon)) { const n = vue.rayon, t = vue.marques[n] || vue.teintes[n], fait = k => { trace(piece(n), k, true); gauche(n, k, false, true); }; gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); fait([0, 0, 0, 1]); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); fait([...t, .6]); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); }
 }
@@ -325,7 +356,8 @@ function monte(racine) {
   vue = v; const base = v.tour; peins(); requestAnimationFrame(peins); if (window.Moteur && !d.nu) prepare(v, boite);
   // un petit balancement au début : on comprend que ça tourne
   const t0 = performance.now(), calme = matchMedia("(prefers-reduced-motion: reduce)").matches; let pris = false;
-  const danse = t => { if (pris || vue !== v || calme || v.fige) return; const k = (t - t0) / 1600; if (k >= 1) { v.tour = base; peins(); return; } v.tour = base + Math.sin(k * Math.PI * 2) * .3 * (1 - k); peins(); requestAnimationFrame(danse); }; if (!aTourne) requestAnimationFrame(danse);
+  const danse = t => { if (pris || vue !== v || calme || v.fige) return; const k = (t - t0) / 1600; if (k >= 1) { v.tour = base; if (!v.fx) peins(); return; } v.tour = base + Math.sin(k * Math.PI * 2) * .3 * (1 - k); if (!v.fx) peins(); requestAnimationFrame(danse); }; if (!aTourne) requestAnimationFrame(danse);
+  if (v.un && !d.nu && !calme) brille(v);
   doigt(v, boite, calme, () => { pris = true; });
 }
 /* Le doigt fait tourner le corps, qui glisse encore un peu quand on lâche. Un simple toucher désigne un muscle. */
@@ -340,23 +372,61 @@ addEventListener("resize", redessine); if (window.ResizeObserver) new ResizeObse
 const PLATRE = [1.02, .97, .90], C_IVOIRE = [1.04, .98, .86], TOUR = 14000;
 /* La ligne blanche, entre les deux droits de l'abdomen : un ruban clair qui suit leur bord. Sans elle, on voit une fente. */
 const ligneBlanche = () => tampons["=blanche"] ||= (p => { const t = {}; for (let i = 0; i < p.length; i += 3) { const z = Math.round(p[i + 2] / 30); if (!t[z] || p[i] > t[z][0]) t[z] = [p[i], p[i + 1], p[i + 2]]; } return tube(Object.values(t).sort((a, b) => a[2] - b[2]).map(q => [G().midi, q[1] + 1, q[2]]), 5.5); })(lis(7).p);
-const htmlCorps = (force, aria, cote = 0) => { const k = document.createElement("i"); k.className = "corps3"; k.setAttribute("role", "img"); k.setAttribute("aria-label", aria); k.dataset.corps = JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +force(+n).toFixed(2)]).filter(x => x[1] > .02))); k.dataset.cote = cote; return pret() ? k.outerHTML : null; };
+const forces = f => JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +f(+n).toFixed(2)]).filter(x => x[1] > .02)));
+/* o.vers : ce que tu sais maintenant ; les muscles qui ont changé s'allument un par un. o.lot : seulement ces muscles et leurs os (une région). o.fixe : il ne tourne pas tout seul. */
+const htmlCorps = (force, aria, cote = 0, o = {}) => { const k = document.createElement("i"); k.className = "corps3"; k.setAttribute("role", "img"); k.setAttribute("aria-label", aria); k.dataset.corps = forces(force); k.dataset.cote = cote; if (o.vers) k.dataset.vers = forces(o.vers); if (o.lot) k.dataset.lot = JSON.stringify(o.lot); if (o.fixe) k.dataset.fixe = 1; return pret() && (!o.lot || o.lot.some(n => !G() || a3d(n))) ? k.outerHTML : null; };
 const couleurs = (v, boite) => { const f = JSON.parse(boite.dataset.corps); for (const n of v.pleins) v.teintes[n] = PLATRE.map((x, i) => x + (MUSCLE[i] * 1.05 - x) * (f[n] || 0)); };
 /* Change les couleurs du corps déjà à l'écran : au bilan du test, les régions s'allument une par une. */
-function allumeCorps(force) { const b = document.querySelector("[data-corps]"); if (!b) return; b.dataset.corps = JSON.stringify(Object.fromEntries(Object.keys(window.Moteur.M).map(n => [n, +force(+n).toFixed(2)]).filter(x => x[1] > .02))); if (vue?.boite === b) { couleurs(vue, b); redessine(); } }
+/* L'écran n'a pas changé, mais il y a un muscle de plus à allumer. Faux : le corps n'est pas encore là, à l'écran de le refaire. */
+function eveilleCorps(b, force) {
+  const v = vue; if (!b || v?.boite !== b) return false; const de = JSON.parse(b.dataset.corps); b.dataset.corps = forces(force);
+  const vers = JSON.parse(b.dataset.corps), neufs = v.pleins.filter(n => (vers[n] || 0) - (de[n] || 0) > .03), a = !v.deux && neufs.length === 1 ? angleDe(neufs[0]) : v.tour, angle = Math.cos(a - v.tour) < .7 ? a : undefined;   // il est derrière ? on se tourne vers lui
+  if (posee() || !neufs.length) { if (angle !== undefined) v.tour = angle; couleurs(v, b); redessine(); return true; }
+  couleurs(v, { dataset: { corps: JSON.stringify(de) } }); eveille(v, neufs, de, vers, () => {}, angle); return true;
+}
+function allumeCorps(force) { const b = document.querySelector("[data-corps]"); if (!b) return; b.dataset.corps = forces(force); if (vue?.boite === b) { couleurs(vue, b); redessine(); } }
+/* L'angle d'où un muscle se voit le mieux, en radians. */
+const angleDe = n => (VUE_SEULE[n] ?? VUES[window.Moteur.D.vues.find(x => x.m.includes(n)).id].t) * Math.PI / 180;
 function entier(boite) {
   if (!G()) return;   // corps3d.js arrive encore : app.js rappelle « monte » quand il est là
-  const l = Object.keys(G().pieces).filter(k => +k).map(Number), calme = matchMedia("(prefers-reduced-motion: reduce)").matches, repos = -.42;
-  const v = { deux: true, boite, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: repos, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: {}, suites: suites(l) };
-  boite.prepend(c); vue = null; let pris = false; const reste = [...CORPS.map(k => k.replace("~", "")), ...v.suites, ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
-  const tourne = t0 => { let avant = t0, n = 0, lent = 0; const pas = t => { if (pris || vue !== v || !ici()) return; const k = (t - t0) / TOUR; if (t - avant > 70 && n++ > 3) lent++; if (k >= 1 || lent > 8) { v.tour = repos; return peins(); } if (t - avant >= 30) { avant = t; const e = k * k * (3 - 2 * k); v.tour = repos + e * 2 * Math.PI; peins(); } requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
-  const charge = () => { if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge); v.rubans = [ligneBlanche()]; couleurs(v, boite); vue = v; peins(); boite.classList.add("la"); doigt(v, boite, calme, () => { pris = true; }); if (!calme) setTimeout(() => tourne(performance.now()), 900); };
+  const lot = boite.dataset.lot && JSON.parse(boite.dataset.lot).filter(a3d), l = lot || Object.keys(G().pieces).filter(k => +k).map(Number), calme = posee(), vers = boite.dataset.vers && JSON.parse(boite.dataset.vers), la = JSON.parse(boite.dataset.corps), neufs = vers ? l.filter(n => (vers[n] || 0) - (la[n] || 0) > .03).sort((a, b) => lis(a).b[2][0] - lis(b).b[2][0]) : [];
+  const v = { deux: true, boite, marques: {}, points: [], rubans: [], pleins: l, voiles: [], os: [], osVoiles: [], squelette: CORPS, pente: 0, tour: -.42, tour0: 0, cote: +boite.dataset.cote, centre: [G().midi, -75, 782], haut: 1740, large: 700, teintes: {}, suites: suites(l) };
+  if (lot) { const k = cadre(l, 1.14, 260), s = neufs.length ? neufs : l, q = s.map(angleDe), devant = q.filter(a => Math.cos(a) > 0).length * 2 >= q.length, a = q.filter(a => Math.cos(a) > 0 === devant); Object.assign(v, k, { deux: false, trait: .45, large: k.large * 1.1, cote: 0, tour: Math.atan2(a.reduce((s, x) => s + Math.sin(x), 0), a.reduce((s, x) => s + Math.cos(x), 0)), squelette: [...new Set(l.flatMap(n => VUES[window.Moteur.D.vues.find(x => x.m.includes(n)).id].os))] }); }   // une région seule, tournée vers ce qu'on vient d'apprendre
+  const repos = v.tour; boite.prepend(c); vue = null; let pris = false; const reste = [...v.squelette.map(k => k.replace("~", "")), ...v.suites, ...l].filter(k => !tampons[k]), ici = () => c.parentNode === boite && boite.isConnected && gl;
+  const tourne = t0 => { let avant = t0, n = 0, lent = 0; const pas = t => { if (pris || vue !== v || !ici()) return; const k = (t - t0) / TOUR; if (t - avant > 70 && n++ > 3) lent++; if (k >= 1 || lent > 8) { v.tour = repos; return v.fx || peins(); } if (t - avant >= 30) { avant = t; const e = k * k * (3 - 2 * k); v.tour = repos + e * 2 * Math.PI; if (!v.fx) peins(); } requestAnimationFrame(pas); }; requestAnimationFrame(pas); };
+  /* De temps en temps, un muscle que tu connais se contracte. 15 fois, puis le corps se repose. */
+  let fois = 0; const vit = () => { if (vue !== v || !ici()) return; if (!document.hidden && !v.fx) { const f = JSON.parse(boite.dataset.corps), s = l.filter(n => f[n] > .2 && epaisseur(n) > 4 && Math.max(Math.cos(v.tour - angleDe(n)), v.deux ? Math.cos(v.tour + angleDe(n)) : -1) > .3); if (s.length) { sursaute(v, s[Math.floor(Math.random() * s.length)], .9); fois++; } } if (fois < 15) setTimeout(vit, 3200 + 1600 * Math.random()); };
+  const apres = () => { if (calme || boite.dataset.fixe) return; setTimeout(() => tourne(performance.now()), lot ? 500 : 900); setTimeout(vit, 2600); };
+  const charge = () => {
+    if (!ici()) return; const t = performance.now(); while (reste.length && performance.now() - t < 8) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge);
+    v.rubans = lot ? [] : [ligneBlanche()]; couleurs(v, boite); vue = v; peins(); requestAnimationFrame(peins); boite.classList.add("la");   // deux fois : l'écran finit de se ranger juste après
+     doigt(v, boite, calme, () => { pris = true; });
+    boite.tape = e => { if (vue !== v) return; const q = pointe(v, e.x, e.y), r = c.getBoundingClientRect(); if (!q || !q.n) { nomme([]); return; } pris = true;
+      const pres = autre => { nomme([[q.n, "", autre]]); const n = vue.noms[0], l = n.pts.map(p => { const [a, b] = ou(p, r); return [Math.hypot(a + r.left - e.x, b + r.top - e.y), p]; }).sort((a, b) => a[0] - b[0]).slice(0, 5); n.pts = l.map(x => x[1]); return l[0][0]; };   // le nom se pose juste au-dessus du doigt, pas au milieu du muscle
+      const d = pres(false); if (v.deux && pres(true) > d) pres(false); redessine(); sursaute(v, q.n, 1); };   // le doigt sur un muscle : il se contracte, et il dit son nom
+    if (!boite.dataset.tape) { boite.dataset.tape = 1; boite.addEventListener("touche3d", e => boite.tape(e.detail)); }
+    if (!vers) return apres(); boite.dataset.corps = boite.dataset.vers; delete boite.dataset.vers; if (calme || !neufs.length) { couleurs(v, boite); peins(); return apres(); } setTimeout(() => eveille(v, neufs, la, vers, apres), 480);
+  };
   charge();
+}
+/* Les muscles que tu viens d'apprendre s'allument un par un, de bas en haut, et chacun se contracte. L'écran est prévenu à chacun (« eveil »), pour le son. */
+function eveille(v, neufs, de, vers, fin, angle) {   // angle : le corps se tourne en même temps, par le plus court
+  if (vue !== v) return; const t0 = v.tour, da = angle === undefined ? 0 : Math.atan2(Math.sin(angle - t0), Math.cos(angle - t0)), pas = Math.max(55, Math.min(210, 1700 / neufs.length)), g = Object.fromEntries(neufs.map(n => [n, gonfle(v, n)])), teinte = f => PLATRE.map((x, i) => x + (MUSCLE[i] * 1.05 - x) * (f || 0)); let dit = 0;
+  deroule(v, pas * (neufs.length - 1) + 760, t => { if (da) v.tour = t0 + da * entre(t, 0, 460); while (dit < neufs.length && t >= dit * pas) { v.boite.dispatchEvent(new CustomEvent("eveil", { detail: { n: neufs[dit], i: dit, sur: neufs.length } })); dit++; }
+    const sur = new Map(); neufs.forEach((n, i) => { const w = t - i * pas; if (w < 0) return; v.teintes[n] = teinte((de[n] || 0) + ((vers[n] || 0) - (de[n] || 0)) * entre(w, 0, 260)); if (w < 760) sur.set(piece(n), { gonfle: g[n] * force(w), feu: [...LUEUR.clair, .6 * palier(w, 0, 110, 240, 740)], coule: coulee(n, w / 480, .9) }); }); return { sur }; }, () => { couleurs(v, v.boite); fin(); });
 }
 /* Explorer : le corps entier, en vraies couleurs. Un doigt : de côté il tourne, de haut en bas il glisse. Deux doigts : zoomer et déplacer. Un toucher : la pièce sous le doigt.
    o.touche(quoi) reçoit { n } pour un muscle, { os } pour un os, ou null. */
 const nuance = n => { const k = Math.sin(n * 12.9898) * 43758.5453, a = k - Math.floor(k), m = Math.sin(n * 78.233) * 12543.123, b = m - Math.floor(m); return [MUSCLE[0] * (.92 + .22 * a), MUSCLE[1] * (.75 + .85 * b), MUSCLE[2] * (.8 + .7 * b)]; };
 const GRAND = 1740, PRES = 190;
+const numerote = (v, lit) => {   // chaque pièce peinte avec son numéro dans l'image cachée, puis on lit
+  const L = [...v.pleins.map(n => ({ n })), ...v.squelette.map(os => ({ os })), ...v.suites.map(tendon => ({ tendon }))]; if (!cachette(c.width, c.height)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return null; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); gl.disable(gl.BLEND); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); camera(c.width); L.forEach((p, i) => { const k = [(i + 1) / 255, 0, 0, 1]; if (p.n || p.tendon) { trace(piece(p.n || p.tendon), k, false, true); gauche(p.n || p.tendon, k, true); } else os(p.os, k, true); }); lit(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L;
+};
+const pointe = (v, x, y) => {   // au milieu d'abord, sinon la plus proche dans un rond de 14 px
+  peins(); const r = c.getBoundingClientRect(), d = c.width / r.width, R = Math.round(14 * d), t = 2 * R + 1, px = new Uint8Array(t * t * 4), L = numerote(v, () => gl.readPixels(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t, gl.RGBA, gl.UNSIGNED_BYTE, px)); peins(); if (!L) return null;
+  let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const q = (i - R) ** 2 + (j - R) ** 2, k = px[(j * t + i) * 4]; if (k && q < bd && q <= R * R) { bd = q; best = L[k - 1]; } } return best;
+};
 let libre = null;   // l'exploration en cours
 function explore(boite, o) {
   if (!G() || !pret()) return null; const l = Object.keys(G().pieces).filter(k => +k).map(Number), centre = [G().midi, -75, 782];
@@ -368,14 +438,7 @@ function explore(boite, o) {
   const mm = () => { const r = taille(); return Math.max(v.haut, v.large * r.height / r.width) / r.height; };   // millimètres par pixel
   const glisse = (dx, dy) => { const k = mm(), [X] = rotation(v); v.centre = v.centre.map((q, i) => q - X[i] * dx * k); v.centre[2] += dy * k; borne(); };
   /* La pièce sous le doigt. Au milieu d'abord, sinon la plus proche dans un rond de 14 px. */
-  const numeros = lit => {   // chaque pièce peinte avec son numéro dans l'image cachée, puis on lit
-    const L = [...v.pleins.map(n => ({ n })), ...v.squelette.map(os => ({ os })), ...v.suites.map(tendon => ({ tendon }))]; if (!cachette(c.width, c.height)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return null; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, cache.f); gl.disable(gl.BLEND); gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); camera(c.width); L.forEach((p, i) => { const k = [(i + 1) / 255, 0, 0, 1]; if (p.n || p.tendon) { trace(piece(p.n || p.tendon), k, false, true); gauche(p.n || p.tendon, k, true); } else os(p.os, k, true); }); lit(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return L;
-  };
-  const quoi = (x, y) => {
-    if (!ici()) return null; peins(); const r = taille(), d = c.width / r.width, R = Math.round(14 * d), t = 2 * R + 1, px = new Uint8Array(t * t * 4), L = numeros(() => gl.readPixels(Math.round((x - r.left) * d) - R, Math.round((r.bottom - y) * d) - R, t, t, gl.RGBA, gl.UNSIGNED_BYTE, px)); peins(); if (!L) return null;
-    let best = null, bd = 1e9; for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const q = (i - R) ** 2 + (j - R) ** 2, k = px[(j * t + i) * 4]; if (k && q < bd && q <= R * R) { bd = q; best = L[k - 1]; } } return best;
-  };
+  const numeros = lit => numerote(v, lit), quoi = (x, y) => ici() ? pointe(v, x, y) : null;
   const milieu = n => { const b = lis(n).b, p = b.map(x => (x[0] + x[1]) / 2), g = [2 * G().midi - p[0], p[1], p[2]], r = taille(), e = q => { const [x] = ou(q, r); return Math.abs(x - r.width / 2); }; return e(p) <= e(g) ? p : g; };   // celui des deux côtés le plus près du centre de l'écran
   let anime = 0, jeu; const vers = (but, haut, tour, ms = 420) => { const de = { c: [...v.centre], h: v.haut, t: v.tour }, moi = ++anime, t0 = performance.now(), pas = t => { if (!ici() || moi !== anime) return; const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - k) ** 3; v.haut = de.h * (haut / de.h) ** e; v.centre = de.c.map((x, i) => x + (but[i] - x) * e); if (tour !== undefined) v.tour = de.t + (tour - de.t) * e; borne(); bouge(); if (k < 1) requestAnimationFrame(pas); }; if (matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 1; requestAnimationFrame(pas); };
   const doigts = new Map(); let bougea = 0, elan = 0, ecart0 = 0; const deuxD = () => [...doigts.values()], ecart = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -386,8 +449,8 @@ function explore(boite, o) {
   const eteint = f => { v.marques = f ? Object.fromEntries(v.pleins.map(n => [n, f(n)])) : {}; };
   jeu = {
     vue: v, quoi,
-    choisit(p) { v.os = p && (p.os || p.tendon) ? [p.os || p.tendon] : []; v.rayon = p && p.n; eteint(p ? k => k === p.n ? [.88, .20, .14] : v.teintes[k].map((x, i) => x * .3 + GRIS[i] * .7) : null); bouge(); },
-    juge(bon, rate) { v.os = []; v.rayon = bon; eteint(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); bouge(); },
+    choisit(p) { v.os = p && (p.os || p.tendon) ? [p.os || p.tendon] : []; v.rayon = p && p.n; v.joue = (v.joue || 0) + 1; v.fx = null; eteint(p ? k => k === p.n ? [.88, .20, .14] : v.teintes[k].map((x, i) => x * .3 + GRIS[i] * .7) : null); bouge(); if (p && p.n) sursaute(v, p.n); },
+    juge(bon, rate, or) { v.os = []; v.rayon = bon; const f = k => k === bon ? VERT : k === rate ? ROUGE : GRIS; if (!moment({ ok: rate === undefined, bon, rate, or, vers: f })) { eteint(f); bouge(); } },
     /* n => vrai si on voit au moins 6 cm² du muscle en tournant autour du corps entier. */
     voit() { if (!ici()) return () => true; const k = jeu.garde(), vus = {}; v.pleins = l; v.centre = [...centre]; v.haut = GRAND; v.large = 640; const aire = (mm() * taille().width / c.width) ** 2, px = new Uint8Array(c.width * c.height * 4); for (let i = 0; i < 6; i++) { v.tour = i * Math.PI / 3; const n = {}, L = numeros(() => gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px)); if (!L) return () => true; for (let j = 0; j < px.length; j += 4) if (px[j]) n[px[j]] = (n[px[j]] || 0) + 1; for (const q in n) { const m = L[q - 1]?.n; if (m) vus[m] = Math.max(vus[m] || 0, n[q] * aire); } } jeu.reprend(k); return n => vus[n] >= 600 ? vus[n] : 0; },
     garde: () => ({ c: [...v.centre], h: v.haut, t: v.tour, p: [...v.pleins] }), reprend(k) { v.centre = [...k.c]; v.haut = k.h; v.tour = k.t; v.pleins = [...k.p]; borne(); bouge(); },
@@ -413,15 +476,15 @@ const milieuDe = k => { const { p } = lis(k), m = [0, 0, 0]; for (let i = 0; i <
 /* Les noms posés sur l'image ne se marchent jamais dessus : chacun s'écarte de ceux déjà posés. */
 function pancartes(r) {
   if (vue.noms.some(e => e.fil)) auBord(r);
-  const la = []; for (const e of vue.noms.filter(e => !e.fil).map(e => ({ e, q: ou(e.p, r) })).sort((a, b) => a.q[1] - b.q[1])) {
-    const l = e.e.el.offsetWidth / 2 + 4, x = Math.max(l, Math.min(r.width - l, e.q[0])); let y = Math.max(16, Math.min(r.height - 16, e.q[1]));
-    for (let i = 0; i < 12; i++) { const b = la.find(b => Math.abs(b.y - y) < 27 && Math.abs(b.x - x) < b.l + l); if (!b) break; y = b.y + 27; } if (y > r.height - 14) { y = r.height - 14; for (let i = 0; i < 12; i++) { const b = la.find(b => Math.abs(b.y - y) < 27 && Math.abs(b.x - x) < b.l + l); if (!b) break; y = b.y - 27; } }
+  const hv = vu(r), la = []; for (const e of vue.noms.filter(e => !e.fil).map(e => ({ e, q: ou(e.p, r) })).sort((a, b) => a.q[1] - b.q[1])) {
+    const l = e.e.el.offsetWidth / 2 + 4, x = Math.max(l, Math.min(r.width - l, e.q[0])); let y = Math.max(16, Math.min(hv - 16, e.q[1]));
+    for (let i = 0; i < 12; i++) { const b = la.find(b => Math.abs(b.y - y) < 27 && Math.abs(b.x - x) < b.l + l); if (!b) break; y = b.y + 27; } if (y > hv - 14) { y = hv - 14; for (let i = 0; i < 12; i++) { const b = la.find(b => Math.abs(b.y - y) < 27 && Math.abs(b.x - x) < b.l + l); if (!b) break; y = b.y - 27; } }
     la.push({ x, y, l }); e.e.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }
 }
 /* Un chef, une attache : le nom se range au bord de l'image et un fil va jusqu'au bon endroit. Il ne cache jamais ce qu'il montre.
    Un nom garde son côté tant que son endroit ne passe pas franchement de l'autre : rien ne saute pendant qu'on tourne. */
 function auBord(r) {
-  const l = vue.noms.filter(e => e.fil), k = vue.carte, w = r.width, h = r.height, mi = w * (!k ? .5 : k.g ? .42 : .58), moy = (q, i) => q.reduce((s, p) => s + p[i], 0) / q.length; for (const e of l) { e.q = e.pts.map(p => ou(p, r)); const dedans = q => q[0] > 2 && q[1] > 2 && q[0] < w - 2 && q[1] < h - 2; e.la = e.q.some(dedans) ? e.q.map(dedans) : e.q.map(() => true); const q = e.q.filter((_, i) => e.la[i]); e.x = moy(q, 0); e.y = Math.max(17, Math.min(h - 17, moy(q, 1))); }
+  const l = vue.noms.filter(e => e.fil), k = vue.carte, w = r.width, h = vu(r), mi = w * (!k ? .5 : k.g ? .42 : .58), moy = (q, i) => q.reduce((s, p) => s + p[i], 0) / q.length; for (const e of l) { e.q = e.pts.map(p => ou(p, r)); const dedans = q => q[0] > 2 && q[1] > 2 && q[0] < w - 2 && q[1] < h - 2; e.la = e.q.some(dedans) ? e.q.map(dedans) : e.q.map(() => true); const q = e.q.filter((_, i) => e.la[i]); e.x = moy(q, 0); e.y = Math.max(17, Math.min(h - 17, moy(q, 1))); }
   if (l.some(e => !e.cote)) {   // au départ : les chefs se partagent les deux bords, de gauche à droite. Les deux attaches aussi, si elles sont à la même hauteur
     const s = [...l].sort((a, b) => a.x - b.x), g = k && k.g ? s.length >> 1 : s.length + 1 >> 1, chefs = /chef/.test(l[0].el.className), pres = l.length === 2 && Math.abs(l[0].y - l[1].y) < 40; s.forEach((e, i) => { e.cote = l.length > 1 && (chefs || pres) ? (i < g ? -1 : 1) : e.x > mi ? 1 : -1; });
   } else for (const e of l) if ((e.x - mi) * e.cote < -w * .2) e.cote = -e.cote;
@@ -483,24 +546,82 @@ function visite(boite, p, o = {}) {
   jeu = { vue: v, quoi,
     va(s, direct) {
       const moi = ++anime, de = { t: v.tour, p: v.pente, c: [...v.centre], h: v.haut, l: v.large }, cad = cadreDe(s), vite = direct || calme || !v.etape; let but = s.tour * Math.PI / 180; const pente = (s.pente || 0) * Math.PI / 180; while (but - de.t > Math.PI) but -= 2 * Math.PI; while (but - de.t < -Math.PI) but += 2 * Math.PI;
-      pose([]); v.etape = s; v.osVoiles = s.voiles || voiles; v.squelette = p.sq.filter(k => !v.osVoiles.includes(k)); v.marques = {}; v.os = s.os || []; v.arrive = s.pose || null; v.tache = s.tache || null; v.pleins = [...(s.la || []), ...(s.pose ? [s.pose] : []), ...(s.tache ? [s.tache] : [])]; v.chefs = s.pose && s.chefs ? { [s.pose]: s.chefs } : {}; v.suites = suites(v.pleins, v.pleins.includes(64) && v.pleins.length < 5); if (s.pose) v.milieu = milieuDe(s.pose); v.k = s.pose ? 0 : 1; v.vite = true;
+      v.joue = (v.joue || 0) + 1; v.fx = null; pose([]); v.etape = s; v.osVoiles = s.voiles || voiles; v.squelette = p.sq.filter(k => !v.osVoiles.includes(k)); v.marques = {}; v.os = s.os || []; v.arrive = s.pose || null; v.tache = s.tache || null; v.pleins = [...(s.la || []), ...(s.pose ? [s.pose] : []), ...(s.tache ? [s.tache] : [])]; v.chefs = s.pose && s.chefs ? { [s.pose]: s.chefs } : {}; v.suites = suites(v.pleins, v.pleins.includes(64) && v.pleins.length < 5); if (s.pose) v.milieu = milieuDe(s.pose); v.k = s.pose ? 0 : 1; v.vite = true;
       const T = vite ? 1 : Math.abs(but - de.t) > .2 || s.cadre || de.h !== cad.haut ? 620 : 120, L = vite || !s.pose ? 1 : 430, t0 = performance.now(), doux = k => k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
       const pas = t => { if (!ici() || moi !== anime) return; const a = doux(Math.max(0, Math.min(1, (t - t0) / T))), b = Math.max(0, Math.min(1, (t - t0 - T * .8) / L)); v.tour = v.tour0 = de.t + (but - de.t) * a; v.pente = de.p + (pente - de.p) * a; v.centre = de.c.map((x, i) => x + (cad.centre[i] - x) * a); v.haut = de.h + (cad.haut - de.h) * a; v.large = de.l + (cad.large - de.l) * a; if (s.pose) v.k = b;
-        if (a < 1 || s.pose && b < 1) { peins(); return void requestAnimationFrame(pas); } v.vite = false; v.pret = true; pose(motsDe(s)); peins(); s.fin?.(); };
+        if (a < 1 || s.pose && b < 1) { peins(); return void requestAnimationFrame(pas); } v.vite = false; v.pret = true; pose(motsDe(s)); peins(); if (s.pose || s.tache) sursaute(v, s.pose || s.tache, 1); s.fin?.(); };   // il se pose, ou on voit ses attaches : il se contracte entre les deux
       if (vite) { v.k = 1; pas(t0 + 1e4); } else requestAnimationFrame(pas);
     },
     /* Le muscle touché s'allume, les autres s'éteignent. */
-    montre(n) { v.marques = n ? Object.fromEntries(v.pleins.map(k => [k, k === n ? [.88, .20, .14] : nuance(k).map((x, i) => x * .35 + GRIS[i] * .75)])) : {}; pose(n ? [[milieuDe(n), window.Moteur.M[n].nom, "juste"]] : []); redessine(); } };
+    montre(n) { v.marques = n ? Object.fromEntries(v.pleins.map(k => [k, k === n ? [.88, .20, .14] : nuance(k).map((x, i) => x * .35 + GRIS[i] * .75)])) : {}; pose(n ? [[milieuDe(n), window.Moteur.M[n].nom, "juste"]] : []); redessine(); if (n) sursaute(v, n, 1); } };
   const reste = [...v.squelette, ...voiles].map(k => k.replace("~", "")).concat(p.m, suites(p.m, true)).filter(k => !tampons[k]);
   const charge = () => { if (c.parentNode !== boite || !boite.isConnected || !gl) return; const t = performance.now(); while (reste.length && performance.now() - t < 12) piece(reste.pop()); if (reste.length) return void requestAnimationFrame(charge);
     vue = v; v.suites = []; doigt(v, boite, calme, () => { if (v.vite) { anime++; const s = v.etape; if (s) { v.k = 1; v.vite = false; v.haut = cadreDe(s).haut; pose(motsDe(s)); redessine(); } } }); v.pleins = p.m; prepare(v, boite); v.pleins = []; o.pret?.(jeu); }; charge();
   return jeu;
 }
-/* Après la réponse : vert, rouge, et tout le reste s'éteint. Les noms se posent sur les muscles. */
-const GRIS = [.47, .40, .40];
-const colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map(n => [n, f(n)])); redessine(); } };
-const choisit = n => colore(k => k === n ? undefined : vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65));
-const corrige = (bon, rate) => { if (vue) nomme([[bon, "juste"], ...(rate !== null && rate !== undefined && rate !== bon ? [[rate, "faux"]] : [])]); colore(k => k === bon ? VERT : k === rate ? ROUGE : GRIS); };
+/* ---------- Le moment : ce qui se passe sur le corps quand tu réponds ----------
+   C'est le muscle qui réagit, pas des confettis. Juste : il se contracte, la lumière baisse autour, et une onde part de lui. Raté : celui que tu as pris tremble, puis le bon s'allume, calmement.
+   Une seconde au plus, puis plus rien ne bouge. On peut toucher « Continuer » avant la fin. Avec « réduire les animations » : la couleur et le nom, tout de suite. */
+const GRIS = [.47, .40, .40], LUEUR = { ok: [.22, .95, .48], ko: [1, .20, .14], or: [1, .72, .22], clair: [1, .88, .74] }, posee = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const entre = (t, a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); }, palier = (t, a, b, c, d) => entre(t, a, b) * (1 - entre(t, c, d));   // monte de a à b, tient, redescend de c à d
+/* La force d'une contraction : elle part d'un coup, tient, puis se relâche avec un petit rebond. */
+const force = t => t <= 0 ? 0 : t < 130 ? 1 - (1 - t / 130) ** 3 : t < 300 ? 1 : Math.exp(-(t - 300) / 115) * Math.cos((t - 300) / 90);
+/* De combien il gonfle, en mm : selon son épaisseur, et assez pour que ça se voie sur ce téléphone. */
+const gonfle = (v, n) => { const ep = epaisseur(n), px = Math.max(v.haut, v.large * c.height / c.width) * (devicePixelRatio || 1) / c.height; return Math.min(ep * .9 + 1.5, Math.max(ep * .42, 2.8 * px)); };
+/* Une lumière qui court le long des fibres, d'un bout à l'autre du muscle. */
+const coulee = (n, k, f) => { if (k <= 0 || k >= 1) return null; const [a, b] = lis(n).ventre, l = b - a; return [a - l * .15 + l * 1.3 * k, l * .1 + 5, f * Math.sin(Math.PI * k)]; };
+/* Joue une animation image par image. image(t) rend ce que le moment fait. Un téléphone lent : les traits attendent la fin. */
+function deroule(v, ms, image, fin) {
+  const moi = v.joue = (v.joue || 0) + 1; let t0, avant = 0, lent = 0; v.lent = false;
+  const pas = t => {
+    if (vue !== v || !gl || moi !== v.joue || !c.isConnected) return; t0 ??= t; if (avant && t - avant > 36 && ++lent === 4) v.lent = true; avant = t;
+    if (t - t0 >= ms) { v.fx = null; v.lent = false; fin?.(); return peins(); }
+    v.fx = { nuit: 1, onde: RIEN, lueur: RIEN, sur: new Map(), ...image(t - t0) }; if (!demande) peins(); requestAnimationFrame(pas);
+  }; requestAnimationFrame(pas);
+}
+/* Le muscle dont on parle brille une fois quand la question arrive : l'œil va droit sur lui. */
+function brille(v) { const n = v.pleins[0]; if (a3d(n)) deroule(v, 900, t => ({ sur: new Map([[piece(n), { coule: coulee(n, (t - 200) / 620, .55), feu: [...LUEUR.clair, .3 * palier(t, 160, 320, 480, 860)] }]]) })); }
+const melange = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+/* m = { ok, bon: le ou les muscles, rate: celui touché par erreur, or: palier de 5, vers: la couleur finale de chacun }. Rend faux si rien n'est joué. */
+function moment(m) {
+  const v = vue; if (!v || !gl || v.visite || posee()) return false;
+  const l = [].concat(m.bon ?? (v.un || v.double ? v.pleins : [])).filter(n => v.pleins.includes(n) && a3d(n)), rate = m.rate !== m.bon && v.pleins.includes(m.rate) ? m.rate : null, teint = m.or ? LUEUR.or : m.ok || m.vers ? LUEUR.ok : LUEUR.clair, tard = m.ok ? 0 : rate ? 230 : 40, ecart = l.length > 1 ? Math.min(110, 520 / l.length) : 0;
+  const autres = l.length ? [] : [...v.os.map(k => piece(k.replace("~", ""))), ...v.rubans, ...(v.points.length ? [boule] : [])]; if (!l.length && !autres.length) return false;
+  const de = m.vers && Object.fromEntries(v.pleins.map(n => [n, v.marques[n] || v.teintes[n]])), but = m.vers && Object.fromEntries(v.pleins.map(n => [n, m.vers(n)])), g = Object.fromEntries(l.map(n => [n, gonfle(v, n)]));
+  const o = l.length ? milieuDe(l[0]) : v.points.length ? v.points.reduce((s, p) => s.map((x, i) => x + p[i] / v.points.length), [0, 0, 0]) : v.os.length ? milieuDe(v.os[0].replace("~", "")) : v.centre; if (v.deux) { const r = c.getBoundingClientRect(), x = q => Math.abs(ou(q, r)[0] / r.width - .5), a = x(o), b = x([2 * G().midi - o[0], o[1], o[2]]); if (a < .45 && b < .45) o[0] = G().midi; else if (b < a) o[0] = 2 * G().midi - o[0]; }   // les deux côtés à l'image : au milieu ; sinon, celui qu'on regarde
+  const X = rotation(v)[0], pas = l.length > 1 ? 0 : 1, loin = Math.min(v.haut, 900) * .85;
+  deroule(v, (m.ok ? 940 : 1050) + tard + ecart * (l.length - 1), t => {
+    const u = t - tard, sur = new Map(), k = Math.max(0, Math.min(1, (u - 90) / 760)), onde = m.ok && pas && k > 0;
+    l.forEach((n, i) => { const w = u - i * ecart; sur.set(piece(n), { gonfle: g[n] * force(w) * (m.ok ? 1 : .5), feu: [...teint, (m.ok ? 1 : .7) * palier(w, 0, 90, 360, 900)], coule: coulee(n, (w - 40) / 460, m.ok ? .8 : .35) }); });
+    for (const p of autres) sur.set(p, { feu: [...teint, (m.ok ? 1 : .6) * palier(u, 0, 100, 380, 900)] });
+    if (rate) sur.set(piece(rate), { pas: X.map(x => x * Math.sin(t / 21) * Math.exp(-t / 95) * loin * .012), feu: [...LUEUR.ko, palier(t, 0, 50, 180, 520)] });
+    if (m.vers) for (const n of v.pleins) v.marques[n] = but[n] && melange(de[n], but[n], n === rate ? entre(t, 0, 60) : l.includes(n) && !m.ok ? entre(u, 0, 160) : entre(t, 0, 150));
+    return { sur, bat: force(u), nuit: 1 - (v.deux ? .34 : m.ok ? .6 : .42) * (m.ok ? palier(u, 0, 120, 420, 900) : palier(t, 0, 140, tard + 420, tard + 980)), onde: [...o, onde ? loin * (1 - (1 - k) ** 2.2) : 0], lueur: onde ? [...teint, .75 * (1 - k) ** 1.4] : RIEN };
+  }, () => { if (m.vers) v.marques = but; });
+  return true;
+}
+/* Le doigt sur un muscle : il répond tout de suite, avant même la correction. */
+const eteint = k => vue.teintes[k].map((x, i) => x * .35 + GRIS[i] * .65), colore = f => { if (vue) { vue.marques = Object.fromEntries(vue.pleins.map(n => [n, f(n)])); redessine(); } };
+function choisit(n) {
+  const v = vue; if (!v) return; if (posee()) return colore(k => k === n ? undefined : eteint(k)); const de = Object.fromEntries(v.pleins.map(k => [k, v.marques[k] || v.teintes[k]])), g = gonfle(v, n);
+  deroule(v, 420, t => { for (const k of v.pleins) v.marques[k] = melange(de[k], k === n ? v.teintes[k] : eteint(k), entre(t, 0, 130)); return { sur: new Map([[piece(n), { gonfle: g * .6 * force(t * 1.5), feu: [...LUEUR.clair, .5 * palier(t, 0, 60, 140, 400)] }]]) }; }, () => { v.marques = Object.fromEntries(v.pleins.map(k => [k, k === n ? undefined : eteint(k)])); });
+}
+/* Un muscle touché dans l'exploration, ou qui vit sur l'accueil : une contraction, rien de plus. */
+function sursaute(v, n, fort = .7) { if (posee()) return; const g = gonfle(v, n) * fort; deroule(v, 620, t => ({ sur: new Map([[piece(n), { gonfle: g * force(t * 1.15), feu: [...LUEUR.clair, .42 * fort * palier(t, 0, 90, 230, 600)], coule: coulee(n, t / 520, .5 * fort) }]]) })); }
+/* Après la réponse : vert, rouge, et tout le reste s'éteint. Les noms se posent à côté des muscles. */
+function corrige(bon, rate, o = {}) {
+  if (!vue) return; const faux = rate !== null && rate !== undefined && rate !== bon, f = k => k === bon ? VERT : k === rate ? ROUGE : GRIS; nomme([[bon, "juste" + (faux ? " tard" : "")], ...(faux ? [[rate, "faux"]] : [])]);
+  if (!moment({ ok: rate === bon, bon, rate, or: o.or, vers: f })) colore(f);
+}
+/* La correction couvre le bas de l'image, sur « cache » pixels : la caméra recule et remonte d'autant. Ce qu'on montre reste entier sous les yeux. */
+function decale(cache, attend = 0) {
+  const v = vue, h = c.getBoundingClientRect().height; if (!v || !gl || !h) return; const de = v.bas || 0, but = Math.max(0, Math.min(.5, cache / h)), k = v.carte; if (Math.abs(but - de) < .004) return;
+  c.parentNode.querySelector(".aide")?.remove(); if (k && k.b) { k.k.style.transition = `transform .34s ${attend}ms`; k.k.style.transform = `translateY(${-but * h}px)`; }
+  const moi = v.glisse = (v.glisse || 0) + 1; if (posee()) { v.bas = but; return redessine(); }
+  let t0; const pas = t => { if (vue !== v || moi !== v.glisse) return; t0 ??= t + attend; const x = Math.max(0, Math.min(1, (t - t0) / 340)); v.bas = de + (but - de) * (1 - (1 - x) ** 3); redessine(); if (x < 1) requestAnimationFrame(pas); }; requestAnimationFrame(pas);
+}
+/* Un seul muscle montré : on écrit son nom à côté de lui. */
+const ditNom = n => { if (vue?.pleins.includes(n)) { nomme([[n, "juste"]]); redessine(); } };
 toile();
-window.Trois = { htmlCorps, allumeCorps, explore, visite, SQ, vignette, tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, lis, peut, pret, pret3: () => !!G() && pret(), tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
+window.Trois = { htmlCorps, allumeCorps, eveilleCorps, explore, visite, SQ, vignette, tendons: id => lis(id).bouts, LOIN, a3d, plan, VUES, POINTS, html, monte, sous, choisit, corrige, moment, decale, ditNom, lis, peut, pret, pret3: () => !!G() && pret(), tourne: a => { if (vue) { vue.tour = a * Math.PI / 180; peins(); } }, vue: () => vue };
 })();

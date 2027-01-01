@@ -19,16 +19,26 @@ const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const I = { jouer: ic('<path d="M7.500 7.500h9a5 5 0 015 5.200c0 2.800-1.100 4.600-2.700 4.600-1.300 0-2-1.100-2.800-2.600H8c-.8 1.500-1.500 2.600-2.800 2.600-1.600 0-2.700-1.800-2.700-4.600a5 5 0 015-5.200zM8 10v3.200M6.400 11.600h3.200M15.800 11.600h.2"/>'), mystere: ic('<circle cx="12" cy="12" r="9.200"/><path d="M9.300 9.600a2.800 2.800 0 115 1.700c-.9.9-2.300 1.300-2.300 2.700M12 17.200v.1"/>'), chrono: ic('<circle cx="12" cy="13.600" r="7.600"/><path d="M12 9.500v4.100l2.600 1.900M9.500 2.500h5M12 2.500V6"/>'), defi: ic('<path d="M13.200 2.500L5.500 13.500H11L10 21.500l8.200-11.500h-5.700z"/>'), cube: ic('<path d="M12 2.800l8 4.600v9.200l-8 4.600-8-4.600V7.400zM4 7.400l8 4.600 8-4.600M12 12v9.200"/>'), cartes: ic('<rect x="8.500" y="2.800" width="11" height="15" rx="2.200"/><path d="M5 6.800v12a2.400 2.400 0 002.400 2.400h8"/>'), cible: ic('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.600"/><path d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4"/>'), loupe: ic('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>'), vie: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21C5.500 16.500 2.500 13 2.500 8.900A5.200 5.200 0 0112 6a5.200 5.200 0 019.500 2.900C21.500 13 18.500 16.500 12 21z"/></svg>', partage: ic('<path d="M12 3.500v11M8 7l4-4 4 4M7 10.500H5.500v9.500h13v-9.500H17"/>'), poser: ic('<rect x="6" y="2.500" width="12" height="19" rx="3"/><path d="M12 7.500v7M8.800 11.500L12 14.700l3.200-3.200"/>'), soin: ic('<path d="M9 3.500h6V9h5.500v6H15v5.500H9V15H3.500V9H9z"/>'), levier: ic('<path d="M3 13.500L21 8.500M12 11.500l-4 8.500h8z"/>'), nerf: ic('<path d="M12 2.500v19M12 8.500C12 13 6.500 11.500 6.500 16.500V20M12 8.500c0 4.500 5.500 3 5.500 8V20"/>'), retour: ic('<path d="M15 5l-7 7 7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), ok: ic('<path d="M5 13l4.5 4.5L19 7"/>'), reglages: ic('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), chemin: ic('<circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19H15a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h6.4"/>'), flamme: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.6 1.8c.5 3.4-1 5-2.6 6.9C8.300 10.600 6.500 12.600 6.500 15.700a5.900 5.900 0 0 0 11.800.1c0-2.500-1.100-4.300-2.300-5.900-.3 1.300-.9 2.200-1.900 2.800.5-3.700.2-7.700-1.500-10.900z"/></svg>', livre: ic('<path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/>'), boucle: ic('<path d="M4 12a8 8 0 0113.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.700 5.600L4 15.500M4 20v-4.500h4.500"/>'), silhouette: ic('<circle cx="12" cy="4.600" r="2.200"/><path d="M5 9.500h14M12 9.500v5.500M12 15l-3.500 6M12 15l3.500 6"/>'), haltere: ic('<path d="M7 7v10M17 7v10M3.800 9.500v5M20.200 9.500v5M7 12h10"/>'), coeur: ic('<path d="M12 20C6.500 16 3.500 12.800 3.500 9.200A4.300 4.300 0 0112 7.600a4.300 4.300 0 018.500 1.600C20.500 12.800 17.500 16 12 20z"/>'), alerte: ic('<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/>'), va: ic('<path d="M9 5l7 7-7 7"/>'), cadenas: ic('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3"/>') };
 /* Le son sur iPhone : ta musique continue, le bouton silencieux coupe nos sons. Un appel ou l'écran verrouillé peut bloquer le son : on le relance au toucher suivant, et s'il reste bloqué on le refait à neuf. */
 let audio; try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (_) {}
-function son(notes) {
+function son(notes, fort = 1) {
   if (!E.reglages.son) return;
   try {
     if (!audio || audio.state === "closed") audio = new (window.AudioContext || window.webkitAudioContext)();
     const a = audio, t0 = a.currentTime; a.resume()?.catch?.(() => {});
-    notes.forEach(([f, t]) => { const o = a.createOscillator(), g = a.createGain(), d = a.currentTime + t; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, d); g.gain.linearRampToValueAtTime(.16, d + .012); g.gain.exponentialRampToValueAtTime(.001, d + .2); o.connect(g).connect(a.destination); o.start(d); o.stop(d + .22); });
+    const lame = (f, t, v, dure) => { const o = a.createOscillator(), g = a.createGain(), d = a.currentTime + t; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, d); g.gain.linearRampToValueAtTime(v, d + .009); g.gain.exponentialRampToValueAtTime(.0008, d + dure); o.connect(g).connect(a.destination); o.start(d); o.stop(d + dure + .02); };
+    notes.forEach(([f, t]) => { lame(f, t, .16 * fort, .26); if (f < 1100) lame(f * 4, t, .028 * fort, .07); });   // comme une lame de bois : la note, et un petit éclat tout en haut qui s'éteint vite
     setTimeout(() => { if (a === audio && (a.state !== "running" || a.currentTime === t0)) { audio = null; a.close?.()?.catch?.(() => {}); } }, 600);
   } catch (_) { audio = null; }
 }
 const SON_OK = [[660, 0], [990, .09]], SON_FIN = [[523, 0], [659, .1], [784, .2], [1047, .3]];
+/* Un petit coup dans la main quand c'est juste. L'iPhone ne laisse pas une page vibrer, mais un interrupteur qui bascule se sent : on en bascule un, caché. */
+const tac = () => { try { if (navigator.vibrate) return void navigator.vibrate(12); if (!IPHONE) return; const l = document.createElement("label"); l.style.display = "none"; l.innerHTML = '<input type="checkbox" switch>'; document.head.append(l); l.click(); l.remove(); } catch (_) {} };
+/* Des kilos qui montent : ronds en route, le vrai chiffre à l'arrivée. Une décimale sur deux faisait sauter le nombre. */
+const ronds = (a, b) => x => x === b ? b : Math.max(a, Math.floor(x));
+/* Un nombre qui monte sous les yeux. dit : comment il s'écrit. Il ne se fait pas lire à chaque pas. */
+function compte(el, a, b, dit = x => Math.round(x), ms = 620, attend = 0) {
+  if (!el || a === b || calme()) return; el.setAttribute("aria-live", "off"); const t0 = performance.now() + attend;
+  const pas = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / ms)); el.textContent = dit(k < 1 ? a + (b - a) * (1 - (1 - k) ** 3) : b); if (k < 1) requestAnimationFrame(pas); }; pas(performance.now());
+}
 
 /* ---------- Dessins ---------- */
 const pilule = p => p ? `<span class="plan ${{ "3 plans": "trois-plans", "En biais": "biais" }[p] || p.toLowerCase()}">${p}</span>` : "";
@@ -113,20 +123,23 @@ function corps(force, zoom) {   // zoom : { cadre, region }, on ne garde que les
   return `<div class="corps${zoom ? " pres" : ""}">${fondCorps.map((c, i) => `<svg viewBox="${cadre}" role="img" aria-label="Ton corps vu de ${i ? "dos" : "face"}, coloré selon ce que tu sais"><svg x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" viewBox="${cadre}"><g>${c.os}</g><g class="gris">${c.m.filter(m => !zoom || X.M[m[0]].r === zoom.region).map(m => m[1]).join("")}</g>${c.m.filter(m => !zoom || X.M[m[0]].r === zoom.region).map(m => { const f = force(m[0]); return f > .02 ? `<g class="eclat" data-m="${m[0]}" opacity="${f.toFixed(2)}">${m[1]}</g>` : ""; }).join("")}</svg></svg>`).join("")}</div>`;
 }
 
-/* Ton corps en 3D, coloré selon ce que tu sais. cote : décalé vers la gauche (-1 à 1). Sans 3D, les deux dessins. */
+/* Ton corps en 3D, coloré selon ce que tu sais. cote : décalé vers la gauche (-1 à 1). Sans 3D, les deux dessins.
+   o.vers : ce que tu sais maintenant, les muscles qui ont changé s'allument un par un. o.zoom : seulement une région. */
 let sans3d = false;
-const monCorps = (force, cote) => !sans3d && window.Trois?.htmlCorps(force, "Ton corps en entier, coloré selon ce que tu sais. Tourne-le avec le doigt", cote) || corps(force);
+const monCorps = (force, cote, o = {}) => !sans3d && window.Trois?.htmlCorps(force, `${o.zoom ? "Cette partie du corps, colorée" : "Ton corps en entier, coloré"} selon ce que tu sais. Tourne-le avec le doigt`, cote, { vers: o.vers, fixe: o.fixe, lot: o.zoom && D.muscles.filter(m => m.r === o.zoom.region).map(m => m.n) }) || corps(o.vers || force, o.zoom);
 document.addEventListener("load", e => { if (e.target.src?.endsWith("corps3d.js") && $("[data-corps]")) Trois.monte(app); }, true);
-document.addEventListener("error", e => { if (e.target.src?.endsWith("corps3d.js")) { sans3d = true; const b = $("[data-corps]"); if (b) { const f = JSON.parse(b.dataset.corps); b.outerHTML = corps(n => f[n] || 0); } } }, true);
+document.addEventListener("error", e => { if (e.target.src?.endsWith("corps3d.js")) { sans3d = true; const b = $("[data-corps]"); if (b) { const f = JSON.parse(b.dataset.vers || b.dataset.corps); b.outerHTML = corps(n => f[n] || 0); } } }, true);
 
 /* ---------- Navigation ---------- */
-let neLe = 0;   // l'heure où l'écran est apparu
-const montre = h => { app.innerHTML = h; neLe = performance.now(); window.Trois?.monte(app); };
+let neLe = 0, recule = false;   // l'heure où l'écran est apparu ; et si on revient en arrière (il arrive alors de la gauche)
+const montre = h => { app.innerHTML = h; app.classList.toggle("recule", recule); recule = false; neLe = performance.now(); window.Trois?.monte(app); };
 /* Un double toucher sur « Continuer » ne doit pas répondre à la question suivante, qui arrive au même endroit. */
-app.addEventListener("click", e => { if (e.isTrusted && performance.now() - neLe < 280) { e.stopPropagation(); e.preventDefault(); } }, true);
+app.addEventListener("click", e => { if (e.isTrusted && performance.now() - neLe < 280) { e.stopPropagation(); e.preventDefault(); } else recule = !!e.target.closest("#ret,#quit,#stop"); }, true);
 document.addEventListener("touchstart", () => {}, { passive: true });   // sans ça, l'iPhone ne montre pas les boutons enfoncés
 const surClic = (s, f) => { const b = $(s); if (b) b.onclick = f; };
-function fenetre(h, boutons, ferme) { const d = document.createElement("div"); d.className = "fenetre"; d.innerHTML = `<div role="dialog" aria-modal="true">${h}${boutons.map((b, i) => `<button class="${b.lien ? "lien" : "gros"}" data-b="${i}">${esc(b.t)}</button>`).join("")}</div>`; d.onclick = e => { const b = e.target.closest("[data-b]"); if (b || e.target === d) { d.remove(); if (b) boutons[b.dataset.b].f?.(); else ferme?.(); } }; app.append(d); d.querySelector("button").focus(); }
+/* La feuille redescend. Elle ne répond déjà plus : ce qui est demandé part tout de suite. */
+function adieu(d) { if (calme()) return d.remove(); d.onclick = null; d.className = "adieu"; d.inert = true; d.querySelectorAll("[id]").forEach(x => x.removeAttribute("id")); setTimeout(() => d.remove(), 230); }
+function fenetre(h, boutons, ferme) { const d = document.createElement("div"); d.className = "fenetre"; d.innerHTML = `<div role="dialog" aria-modal="true">${h}${boutons.map((b, i) => `<button class="${b.lien ? "lien" : "gros"}" data-b="${i}">${esc(b.t)}</button>`).join("")}</div>`; d.onclick = e => { const b = e.target.closest("[data-b]"); if (b || e.target === d) { adieu(d); if (b) boutons[b.dataset.b].f?.(); else ferme?.(); } }; app.append(d); d.querySelector("button").focus({ preventScroll: true }); }
 
 /* ---------- Poser Rotule sur l'écran d'accueil ----------
    Dans Safari, l'iPhone efface la mémoire d'un site après 7 jours sans visite. Posée sur l'écran d'accueil, l'appli garde tout (webkit.org/tracking-prevention), mais elle part d'une mémoire vide.
@@ -440,8 +453,8 @@ const grille = (j, n) => `<div class="semaine">${NOM_JOUR.map(x => `<span aria-h
 function ecranSerie(fete) {
   const j = auj(), s = X.rattrape(E.serie, j), cap = X.CAPS.find(c => c > s.n), jok = X.jokersRestants(E.serie, j), fait = faitAuj(j), record = Math.max(s.record || 0, s.n);
   const mot = fete ? (X.CAPS.includes(s.n) ? `Cap des ${s.n} jours passé.` : s.n === 1 ? "C'est parti. Reviens demain pour le 2e." : "Et un jour de plus.") : fait ? "C'est fait pour aujourd'hui." : s.n ? "Une séance aujourd'hui et elle grandit." : "Une séance et elle démarre.";
-  montre(`<section class="ecran centre">${fete ? "" : `<div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Ta série</span><span class="rond"></span></div>`}
-  <div class="pousse"></div><div class="flamme ${fait ? "allumee" : ""} ${fete ? "fete" : ""}">${I.flamme}</div><p class="score">${s.n}</p><h1>${s.n > 1 ? "jours de suite" : "jour"}</h1><p class="doux" style="padding:6px 0 18px">${mot}</p>
+  montre(`<section class="ecran centre${fete ? " serie-fete" : ""}">${fete ? "" : `<div class="tete"><button class="rond" id="ret" aria-label="Fermer">${I.x}</button><span class="marque">Ta série</span><span class="rond"></span></div>`}
+  <div class="pousse"></div><div class="flamme ${fait ? "allumee" : ""} ${fete ? "fete" : ""}">${I.flamme}</div><p class="score${fete && !calme() ? " roule" : ""}">${fete && !calme() ? `<i aria-hidden="true">${Math.max(0, s.n - 1)}</i>` : ""}<b>${s.n}</b></p><h1>${s.n > 1 ? "jours de suite" : "jour"}</h1><p class="doux" style="padding:6px 0 18px">${mot}</p>
   ${grille(j, fete || innerHeight < 600 ? 1 : innerHeight < 700 ? 2 : 4)}<div class="pousse"></div>
   <div class="gains">${cap ? `<div><span>Prochain cap</span><b>${jours(cap)}</b></div>` : ""}<div><span>Ton record</span><b>${jours(record)}</b></div><div><span>Jokers cette semaine</span><b>${jok} sur 2</b></div></div>
   ${fete ? "" : `<p class="petit doux" style="padding-bottom:12px">Une séance dans la journée suffit. Un jour raté : un joker part tout seul.</p>`}<button class="gros" id="go">Continuer${fete ? "" : `<small>${esc(annonce())}</small>`}</button></section>`);
@@ -463,8 +476,10 @@ function lance() {
 }
 
 /* ---------- Une séance ---------- */
+let depart = null;   // ce que tu savais en commençant cette leçon : à la fin, on voit s'allumer ce qui est neuf
+const forces = j => Object.fromEntries(D.muscles.map(m => [m.n, X.eclat(E, m.n, j)]));
 function suite() {
-  const s = E.seance; while (s.i < s.items.length && (s.items[s.i].juste !== undefined || s.items[s.i].vue)) s.i++;
+  const s = E.seance; if (depart?.s !== s) depart = { s, f: forces(auj()) }; while (s.i < s.items.length && (s.items[s.i].juste !== undefined || s.items[s.i].vue)) s.i++;
   if (s.i >= s.items.length) return bilan();
   const it = s.items[s.i], o = { fait: s.i / s.items.length, quitter: () => { garde(); accueil(); } };
   if (it.t === "fiche") return ecranFiche(X.CARTES[it.c], { ...o, suite: () => { it.vue = 1; garde(); suite(); } });
@@ -486,7 +501,7 @@ const barre = o => o.haut ?? `<div class="barre">${o.quitter ? `<button class="r
 
 /* Bonne réponse : la jauge avance tout de suite, le compteur d'affilée monte, et un point s'allume si la question sera plus dure la prochaine fois. */
 function pousseJauge({ fait, monte }, n) {
-  const j = $(".barre .jauge"); if (!j) return; j.firstElementChild.style.width = Math.max(3, fait * 100) + "%"; j.setAttribute("aria-valuenow", Math.round(fait * 100));
+  const j = $(".barre .jauge"); if (!j) return; j.classList.add("luit"); j.firstElementChild.style.width = Math.max(3, fait * 100) + "%"; j.setAttribute("aria-valuenow", Math.round(fait * 100));
   if (n > 2) { $(".barre .combo")?.remove(); j.insertAdjacentHTML("afterend", `<b class="combo" aria-label="${n} justes d'affilée">×${n}</b>`); j.classList.toggle("chaude", n > 4); }
   document.querySelectorAll(".barre .niveau i").forEach((x, i) => { if (i < monte && !x.classList.contains("on")) x.className = "on plus1"; });
 }
@@ -519,14 +534,17 @@ function ecranQuestion(q, o) {
       app.querySelectorAll("[data-i]").forEach(b => b.classList.toggle("choisi", q.choix[b.dataset.i].v === rep)); o.rendu(ok, rep); return setTimeout(() => { if (ici.isConnected) o.suite(); }, 260);
     }
     app.querySelectorAll(".rep,#valide,#passe,.saisie button,.saisie input").forEach(b => b.disabled = true);
-    if (en3d) { if (touche) Trois.corrige(q.bon, rep); }
-    else if (touche || q.dessin?.mode === "montre") { const v = X.VUE[q.dessin.vue]; app.querySelectorAll(".dessin [data-n]").forEach(g => { g.classList.remove("choisi"); if (+g.dataset.n === q.bon) g.classList.add("bonne"); else if (touche && rep !== undefined && +g.dataset.n === rep) g.classList.add("ratee"); }); }
-    if (q.multi) { const c = $(".compte-multi"), v = c.previousElementSibling; if (v && !v.textContent.trim()) v.remove(); c.outerHTML = `<div class="scene">${q.sem.g === "tousFait" ? dessin({ vue: D.vues.find(v => v.m.includes(q.sem.n)).id, mode: "montre", n: q.sem.n }) : q.sem.g === "exoMvts" ? geste(q.sem.x, true) : dessin(q.sem.g === "tousQui" ? { mode: "exo", l: q.bon, seuls: true } : q.sem.g === "nerfTous" ? { mode: "exo", l: q.bon.filter(m => !X.LOT[m].part).flatMap(m => X.LOT[m].m), seuls: true } : { mode: "exo", x: q.sem.x, seuls: true })}</div>`; window.Trois?.monte(app); }   // la réponse se voit aussi sur le corps
+    if (!en3d && (touche || q.dessin?.mode === "montre")) { const v = X.VUE[q.dessin.vue]; app.querySelectorAll(".dessin [data-n]").forEach(g => { g.classList.remove("choisi"); if (+g.dataset.n === q.bon) g.classList.add("bonne"); else if (touche && rep !== undefined && +g.dataset.n === rep) g.classList.add("ratee"); }); }
+    if (q.multi) { const c = $(".compte-multi"), v = c.previousElementSibling; if (v && !v.textContent.trim()) v.remove(); c.outerHTML = `<div class="scene">${q.sem.g === "tousFait" ? dessin({ vue: D.vues.find(v => v.m.includes(q.sem.n)).id, mode: "montre", n: q.sem.n }) : q.sem.g === "exoMvts" ? geste(q.sem.x, true) : dessin(q.sem.g === "tousQui" ? { mode: "exo", l: q.bon, seuls: true } : q.sem.g === "nerfTous" ? { mode: "exo", l: q.bon.filter(m => !X.LOT[m].part).flatMap(m => X.LOT[m].m), seuls: true } : { mode: "exo", x: q.sem.x, seuls: true })}</div>`;   // la réponse se voit aussi sur le corps
+      const z = $(".multi").previousElementSibling, k = v?.isConnected && v.querySelector(".bulle"); if (z.clientHeight < 96 || k && k.offsetHeight > v.clientHeight) z.remove();   // pas la place : on garde la question lisible
+      window.Trois?.monte(app); }
     if (q.multi) app.querySelectorAll(".multi [data-m]").forEach(b => { const v = q.choix[b.dataset.m].v, pris = (rep || []).includes(v), bon = q.bon.includes(v); b.classList.remove("choisi"); b.classList.add(bon ? "bonne" : pris ? "ratee" : "eteint"); if (bon && !pris && !ok) b.classList.add("oubliee"); });
     if (!q.relie && !touche) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.classList.add(c.v === q.bon ? "bonne" : c.v === rep ? "ratee" : "eteint"); });
     if (enImages) app.querySelectorAll("[data-i]").forEach(b => { const c = q.choix[b.dataset.i]; b.innerHTML = poseDur(c.im.pose, { pose: c.im.i, levier: true, aria: esc(c.x) }); });
     if (["dur", "durMoins"].includes(q.sem.g) && $(".scene")) $(".scene").innerHTML = poseDur(q.sem.du, { pose: X.DUR[q.sem.du].t[q.bon], levier: true });   // la bonne position en grand, avec son bras de levier
-    const n = o.rendu(ok, rep) || 0, a = o.apres?.() || {}; if (ok && o.apres) pousseJauge(a, n); else if (!ok) { $(".barre .combo")?.remove(); $(".barre .chaude")?.classList.remove("chaude"); } if (ok) { son(sonJuste(n)); navigator.vibrate?.(12); } if (o.vite && ok) { const ici = $(".ecran"); return void setTimeout(() => { if (ici.isConnected) o.suite(); }, 430); } if (!o.muet) verdict(q, ok, rep, { ...o, ...a, combo: n }); if (["dur", "durMoins", "durLigne"].includes(q.sem.g)) degage();
+    const n = o.rendu(ok, rep) || 0, a = o.apres?.() || {}, or = ok && n > 0 && n % 5 === 0;
+    if ($(".scene .modele")) { if (touche) Trois.corrige(q.bon, rep, { or }); else { if (q.dessin?.mode === "montre" && q.sem.g === "muscle") Trois.ditNom(q.dessin.n); Trois.moment({ ok, or }); } }   // c'est le muscle qui répond
+    if (ok && o.apres) pousseJauge(a, n); else if (!ok) { $(".barre .combo")?.remove(); $(".barre .chaude")?.classList.remove("chaude"); } if (ok) { son(sonJuste(n)); tac(); } else if (rep !== undefined && !o.revoir && !o.devine && !o.muet) son(SON_FAUX, .5); if (o.vite && ok) { const ici = $(".ecran"); return void setTimeout(() => { if (ici.isConnected) o.suite(); }, 430); } if (!o.muet) { verdict(q, ok, rep, { ...o, ...a, combo: n }); plusTard = null; hisse(q, ok); montreReponse(q, ok, or); recadre(ok); }
   };
   surClic("#passe", () => fin(false));
   app.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const c = q.choix[b.dataset.i]; fin(c.v === q.bon, c.v); });
@@ -550,13 +568,51 @@ function relier(q, fin, secret) {
   app.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const d = +b.dataset.d; if (g === null) g = ordre.find(x => lien[x] === undefined) ?? null; if (g === null) return; for (const k in lien) if (lien[k] === d) delete lien[k]; lien[g] = d; g = null; peint(); });
   v.onclick = () => { const ok = ordre.every(k => lien[k] === k); if (!secret) app.querySelectorAll("[data-g],[data-d]").forEach(b => { b.classList.remove("choisi"); const k = b.dataset.g ? +b.dataset.g : +Object.keys(lien).find(k => lien[k] === +b.dataset.d); b.classList.add(lien[k] === k ? "bonne" : "ratee"); }); fin(ok, ok ? q.bon : "relie"); };
 }
-/* Petit écran : le dessin se serre au-dessus de la correction, pour qu'on voie toujours le bras de levier. */
-function degage() { const s = $(".scene"), v = $(".verdict"); if (!s || !v) return; const cache = s.getBoundingClientRect().bottom - v.parentElement.getBoundingClientRect().bottom + v.offsetHeight; if (cache > 0) s.style.paddingBottom = `${Math.ceil(cache) + 8}px`; }
+/* Une question posée avec des mots : la réponse, elle, se voit. Le muscle, ses attaches, l'os, l'exo ou le schéma dont on parle. null : rien à montrer. */
+function imageReponse(q) {
+  const s = q.sem, n = { fait: q.bon, intrus: q.bon, vf: s.n, planMvt: X.FAITS[q.f]?.n }[s.g], lot = { nerf: s.m, nerfIntrus: q.bon }[s.g], fig = s.g === "phy" && X.PHY[s.ph].fig;
+  if (n) return imageDe("m" + n); if (s.g === "attache" || s.g === "trajet") return { mode: "attache", n: s.n };
+  if (lot) return X.LOT[lot].part ? null : X.LOT[lot].m.length < 2 ? imageDe("m" + lot) : { mode: "exo", l: X.LOT[lot].m, seuls: true }; if (s.g === "nerfRac") return imageNerf(X.NERF[s.nf]);
+  if (/^exo(Tient|Plan|Poly)?$/.test(s.g)) return { duo: s.x }; if (s.o) return imageDe("o-" + s.o); if (typeof s.a === "string") return imageDe(s.a); if (s.g === "planCarte") return { figure: D.unite0.find(c => c.id === s.c).figure };
+  return fig ? { phys: fig.nom, noms: true, ...(fig.nom === "leviers" ? { seul: fig.on } : { on: fig.on }) } : null;
+}
+let plusTard = null;   // le clavier est encore ouvert : on montrera l'image quand il sera rentré
+/* Elle se glisse entre la question et la correction, s'il y a la place. La carte monte, l'image arrive dessous, et c'est le muscle qui répond. */
+function montreReponse(q, ok, or) {
+  const d = imageReponse(q), z = $(".scene,.pousse"), v = $(".verdict"), b = z?.querySelector(".bulle"); if (!d || !z || !v || z.querySelector(".dessin,.geste-svg,.duo")) return;
+  const r = z.getBoundingClientRect(), la = Math.min(r.bottom, bord()) - r.top - (b ? b.offsetHeight + 10 : 0) - 10; if (la < (d.duo ? 180 : 120)) { plusTard = () => montreReponse(q, ok, or); return; }
+  const im = dessin(d); if (!im) return; const y = b?.getBoundingClientRect().top; z.className = "scene avec"; z.insertAdjacentHTML("beforeend", im); z.querySelector(".aide")?.remove(); degage();
+  if (b && b.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) b.animate([{ transform: `translateY(${y - b.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.22,1,.36,1)" });
+  window.Trois?.monte(app); if ($(".scene .modele")) { if (d.mode === "montre") Trois.ditNom(d.n); Trois.moment({ ok, or }); }
+}
+/* La correction arrive par le bas et cache les derniers choix. La bonne réponse monte se poser juste au-dessus : celle que tu viens de toucher reste sous tes yeux. Ce qui serait coupé en deux s'efface. Raté : elle remplace son nom en gras dans la correction, pour ne pas le lire deux fois. */
+function hisse(q, ok) {
+  const v = $(".verdict"), r = $(".reponses:not(.images)"), b = r?.querySelector("[data-i].bonne"); if (!v || !b) return;
+  const nom = v.querySelector(".bon"), limite = () => v.parentElement.getBoundingClientRect().bottom - v.offsetHeight - 9 - r.getBoundingClientRect().top; if (nom) nom.hidden = true;
+  let haut = limite(); const bas = x => x.offsetTop + x.offsetHeight, monte = Math.max(0, bas(b) - haut), t = b.offsetTop - monte;
+  // jusqu'où elle peut monter : une image lui laisse la place (recadre), un texte non
+  const z = r.previousElementSibling, carte = z.querySelector(".bulle")?.offsetHeight || 0, place = !z.matches(".scene,.pousse") ? 0 : z.querySelector("svg,canvas,.modele") ? 64 : imageReponse(q) ? z.clientHeight - carte - 160 : (z.clientHeight - carte) / 2 - 8;
+  const tient = t >= -Math.max(12, Math.min(64, place)); if (!tient && nom) { nom.hidden = false; haut = limite(); }
+  if (!tient && haut - b.offsetTop < b.offsetHeight * .9) b.classList.add("cede");   // coupée en deux, elle ne sert à rien : la correction redit la réponse
+  r.querySelectorAll("[data-i]").forEach(x => { if (x !== b && (bas(x) > haut || tient && monte && x.offsetTop < bas(b) - monte && bas(x) > t - 5)) x.classList.add("cede"); });
+  r.classList.toggle("ko", !ok); if (tient && monte) { b.style.setProperty("--monte", `${-monte}px`); b.classList.add("hisse"); }
+  const x = v.querySelector(".exploit"), sur = haut - (tient ? t : b.offsetTop) + 9; if (!x || !tient || sur > b.offsetHeight + 60) return;   // tous les 5 : le bonhomme soulève sa barre debout sur ta bonne réponse
+  if (v.offsetTop - sur < 190) return x.remove(); $(".scene .aide")?.remove(); x.style.bottom = `calc(100% + ${Math.round(sur)}px)`; x.style.right = "46px";
+}
+/* Le haut de ce qui couvre l'image : la correction, ou la bonne réponse posée dessus. */
+function bord() { const v = $(".verdict"), b = $(".rep.hisse"), y = v.parentElement.getBoundingClientRect().bottom - v.offsetHeight; return b ? Math.min(y, b.parentElement.getBoundingClientRect().top + b.offsetTop + parseFloat(b.style.getPropertyValue("--monte")) - 5) : y; }
+/* L'image passe dessous ? En 3D, la caméra recule et remonte. Un dessin se serre. Ce qu'on montre reste entier, avec son bras de levier. */
+function recadre(ok) { const m = $(".scene .modele"); if (!$(".verdict")) return; if (!m) return degage(); Trois.decale(m.getBoundingClientRect().bottom - bord() + 4, ok ? 100 : 220); }
+function degage() {
+  const s = $(".scene"), b = s?.querySelector(".bulle"); if (!s || !$(".verdict")) return; s.style.paddingBottom = "";
+  const cache = s.getBoundingClientRect().bottom - bord(), libre = b && s.children.length === 1 ? s.clientHeight - b.offsetHeight : Infinity;   // un texte seul ne se serre pas : il monte tant qu'il ne touche pas le titre
+  if (cache > 0 && libre > 12) s.style.paddingBottom = `${Math.min(Math.ceil(cache) + 8, libre)}px`;
+}
 function verdict(q, ok, rep, o) {
   const p = X.pourquoi(q, ok ? q.bon : rep ?? "?"), bon = ok ? "" : X.bonneReponse(q), d = document.createElement("div"); d.className = `verdict ${ok ? "ok" : "ko"}`;
   const dite = o.revoir && !q.relie ? (rep === undefined || rep === null ? "Tu as passé" : `Ta réponse : ${q.multi ? rep.map(n => X.min1(q.choix.find(c => c.v === n).x)).join(", ") : q.ecrire ? rep : q.dessin?.mode === "touche" ? X.min1(X.M[rep].nom) : (q.choix.find(c => c.v === rep) || {}).x}`) : "";
   const exploit = ok && o.combo > 0 && o.combo % 5 === 0, quand = quandRevient(o.quand);
-  d.innerHTML = `<h2>${ok ? I.ok + (o.retenu ? "Retenu" : exploit ? `${o.combo} d'affilée` : bravo()) : o.revoir ? "La bonne réponse" : o.devine ? "Bien essayé" : "Pas ça"}${quand ? `<small class="quand${o.quand >= 7 ? " loin" : ""}">${quand}</small>` : ""}</h2>${dite ? `<p class="autre">${esc(dite)}</p>` : ""}${!ok && bon && q.sem.g !== "vf" ? `<p><b>${esc(bon)}</b></p>` : ""}${!ok && q.relie ? `<p>${q.relie.g.map(g => `<b>${esc(g.s)}</b> : ${esc(X.texteAttache(g.v, "ins"))} → ${esc(X.texteAttache(g.v, "ter"))}`).join("<br>")}</p>` : `<p>${esc(p.t)}</p>`}${p.autre ? `<p class="autre">${esc(p.autre)}</p>` : ""}<button class="gros" id="ok">Continuer</button>`;
+  d.innerHTML = `<h2>${ok ? I.ok + (o.retenu ? "Retenu" : exploit ? `${o.combo} d'affilée` : bravo()) : o.revoir ? "La bonne réponse" : o.devine ? "Bien essayé" : "Pas ça"}${quand ? `<small class="quand${o.quand >= 7 ? " loin" : ""}">${quand}</small>` : ""}</h2>${dite ? `<p class="autre">${esc(dite)}</p>` : ""}${!ok && bon && q.sem.g !== "vf" ? `<p class="bon"><b>${esc(bon)}</b></p>` : ""}${!ok && q.relie ? `<p>${q.relie.g.map(g => `<b>${esc(g.s)}</b> : ${esc(X.texteAttache(g.v, "ins"))} → ${esc(X.texteAttache(g.v, "ter"))}`).join("<br>")}</p>` : `<p>${esc(p.t)}</p>`}${p.autre ? `<p class="autre">${esc(p.autre)}</p>` : ""}<button class="gros" id="ok">Continuer</button>`;
   const rate = ok && !o.devine && !o.revoir ? (E.test?.rates || []).indexOf(q.f) : -1; if (rate >= 0) { E.test.rates.splice(rate, 1); garde(); d.querySelector("h2").insertAdjacentHTML("afterend", '<p class="appris">Raté au test, juste maintenant.</p>'); }   // la preuve qu'il a appris
   if (exploit) { d.classList.add("cinq"); d.insertAdjacentHTML("afterbegin", '<canvas class="fonte exploit" aria-hidden="true"></canvas>'); }
   app.append(d); if (exploit) { const k = $(".exploit"); if (d.offsetTop < 190) k.remove(); else { FONTE.taille(k, 94); FONTE.joue(k, { kg: Jeu.barre(E), exploit }); } }   // il monte sur le panneau, s'il y a la place
@@ -611,14 +667,14 @@ function ecranGeste(f, o) {
 const zoomDe = r => r && r !== "unite0" ? { cadre: (r === "genou" ? [14, 373, 92, 262] : serre(D.vues.find(v => v.r === r))).join(" "), region: r } : null;
 function ecranSac(it, o) {
   const n = it.liste.length, dedans = () => it.mots.filter(k => it.liste.includes(k)).length, noms = () => it.mots.map(k => esc(X.M[k].nom)).join(", ");
-  const image = () => corps(k => it.mots.includes(k) ? 1 : 0, zoomDe(it.r));
+  const dit_ = k => it.mots.includes(k) ? 1 : 0, zoom = zoomDe(it.r), image = vers => monCorps(dit_, 0, { zoom, vers, fixe: !vers });
   montre(`<section class="ecran sac">${barre(o)}<p class="retour">Vide ton sac</p><h1 class="question">${esc(it.ens ? X.ENS[it.ens].nom : X.NOM_REGION[it.r])} : écris tous les muscles dont tu te souviens</h1>
   <div class="image">${image()}</div><p class="compte" aria-live="polite"><b id="nb">${dedans()} sur ${n}</b> <span id="noms">${noms()}</span></p><p class="retour" id="dit" aria-live="polite"></p>
   <form class="saisie" id="f"><input id="nom" type="text" aria-label="Nom d'un muscle" placeholder="Un muscle" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" enterkeyhint="next"><button class="gros" style="width:auto;min-height:54px;font-size:17px">Ajouter</button></form><button class="lien" id="fini">J'ai tout sorti</button></section>`);
   const c = $("#nom"), dit = t => { $("#dit").textContent = t; };
   const fin = () => {
     const { oublies } = X.finirSac(E, E.seance, it, auj()); garde(); if (!oublies.length) son(SON_FIN);
-    montre(`<section class="ecran sac">${barre(o)}<p class="retour">Vide ton sac</p><h1 class="question">${oublies.length ? `${n - oublies.length} sur ${n} de tête` : `${n} sur ${n}. Rien oublié !`}</h1><div class="image">${image()}</div>
+    montre(`<section class="ecran sac">${barre(o)}<p class="retour">Vide ton sac</p><h1 class="question">${oublies.length ? `${n - oublies.length} sur ${n} de tête` : `${n} sur ${n}. Rien oublié !`}</h1><div class="image">${image(k => it.mots.includes(k) ? 1 : it.liste.includes(k) ? .4 : 0)}</div>
     ${oublies.length ? `<p class="oublies"><b>${oublies.length > 1 ? "Il manquait" : "Il manquait seulement"} :</b> ${oublies.map(k => esc(X.M[k].nom)).join(", ")}.</p><p class="doux petit">${oublies.length > 1 ? "Ils reviennent" : "Il revient"} vite en révision.</p>` : ""}<button class="gros" id="ok">Continuer</button></section>`);
     surClic("#quit", o.quitter); surClic("#ok", suite);
   };
@@ -627,13 +683,13 @@ function ecranSac(it, o) {
     if (k === null) { dit("Pas trouvé ici. Vérifie le nom."); c.select(); return; }
     if (it.mots.includes(k)) { dit("Celui-là, tu l'as déjà."); c.value = ""; return; }
     it.mots.push(k); garde(); c.value = ""; dit(it.liste.includes(k) ? "" : "Bien vu, et tu ne l'as même pas encore appris ici."); son(SON_OK);
-    $("#nb").textContent = `${dedans()} sur ${n}`; $("#noms").innerHTML = noms(); $(".image").innerHTML = image();
+    $("#nb").textContent = `${dedans()} sur ${n}`; $("#noms").innerHTML = noms(); if (!window.Trois?.eveilleCorps($(".image [data-corps]"), dit_)) { $(".image").innerHTML = image(); window.Trois?.monte(app); }   // le muscle trouvé s'allume
     if (dedans() === n) fin(); };
 }
 
 /* ---------- Fin de séance ---------- */
 function bilan() {
-  const s = E.seance, j = auj(), etape = s.etape, avant = Object.fromEntries(D.muscles.map(m => [m.n, X.eclat(E, m.n, j)]));
+  const s = E.seance, j = auj(), etape = s.etape, avant = depart?.s === s ? depart.f : forces(j);
   const premiere = !faitAuj(j), b = X.finir(E, s, j); X.fermer(E); const p = Jeu.pese(E); garde();
   const vus = [...new Set(s.items.map(i => i.t === "fiche" ? X.CARTES[i.c]?.n : null).filter(Boolean))], rate = b.reussi === false;
   if (!rate) son(SON_FIN);
@@ -643,12 +699,14 @@ function bilan() {
   const mot = s.type === "examen" ? (b.rates ? `${b.rates} erreur${b.rates > 1 ? "s" : ""}. On les regarde une par une.` : "Zéro erreur. Rien à corriger.") : s.type === "saut" ? (rate ? `${ou} : ${b.sus ? `tu en connais déjà ${b.sus} sur ${b.sur}. On apprend seulement le reste.` : "on l'apprend ensemble, tranquille."}` : `${ou} : tu connais. On passe à la suite.`) : s.type === "quiz" && rate ? `Il fallait ${b.faut} sur ${b.total}. On reprend seulement ce que tu as raté : ${b.rates} chose${b.rates > 1 ? "s" : ""}.` : rate ? `Encore ${b.rates} chose${b.rates > 1 ? "s" : ""} à revoir, et c'est bon.` : s.type === "theme" ? (t => `${t.nom.replace(/ :.*/, "")} : tu en as vu ${t.sus} sur ${t.sur}.`)(X.themes(E, j).find(t => t.th === s.theme)) : s.type === "fiche" ? ({ frais: "C'est encore frais dans ta tête. Premier rappel demain.", tot: `Le prochain rappel, c'est ${dansJours(E.lues[s.fiche].du - j)}.`, relue: "Mais tu venais de la relire. On refait le rappel demain, sans relire.", reste: `Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}, sans relire.`, acquise: `Tu l'as retrouvée sur plusieurs jours, sans relire. Prochain rappel ${dansJours(E.lues[s.fiche].du - j)}.`, oublie: "C'est normal d'oublier. Relis-la. Rappel demain.", relire: "Relis-la, puis réessaie." })[b.suite] : vus.length && s.type === "lecon" ? `Tu as vu : ${vus.map(n => X.min1(X.M[n].nom)).join(", ")}.` : "";
   const obj = X.objectif(E, j), faites = (E.jours[j] || {}).seances || 0, reste = X.resteJours(E, j), apres = X.suivant(E, j), attend = apres?.entre ? apres.faits.length : 0;   // la journée est finie quand les rappels sont faits aussi
   const zoom = zoomDe(region);
-  montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px">${b.justes}<span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}${s.mieux > 4 ? `<p class="petit affilee">${s.mieux} justes d'affilée${s.record ? ", ton record" : ""}</p>` : ""}
-  ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && X.enPlus(X.FICHE[s.fiche].s) && X.FICHE[s.fiche].s !== "nerfs" ? `<div class="vide"></div>` : s.type === "quiz" ? `<div class="arene">${corps(n => X.eclat(E, n, j), zoom)}<canvas class="fonte pose" aria-hidden="true"></canvas></div>` : corps(n => X.eclat(E, n, j), zoom)}
-  <div class="gains"><div><span>Ta barre</span><b>${p.plus ? `<i class="gagne">+${Jeu.kg(p.plus)}</i> ` : ""}${Jeu.kg(p.kg)}</b></div>${p.cartes.length ? `<div><span>Cartes</span><b class="gagnees">${[4, 3, 2, 1].map(k => [k, p.cartes.filter(c => c.a === k).length]).filter(x => x[1]).map(([k, n]) => `<i class="medaille r${k}"></i>${n} ${Jeu.CARTES[k].toLowerCase()}`).join(" ")}</b></div>` : ""}<div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || s.entre || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites < obj ? `${faites} sur ${obj}` : attend ? `encore ${attend} révisions` : "fait"}</b></div>` : ""}</div>
+  montre(`<section class="ecran centre"><h1 style="padding-top:6px">${esc(titre)}</h1><p class="score" style="padding:8px 0 4px"><b>${b.justes}</b><span style="font-size:26px;letter-spacing:0"> sur ${b.total}</span></p>${mot ? `<p class="doux">${esc(mot)}</p>` : ""}${s.mieux > 4 ? `<p class="petit affilee">${s.mieux} justes d'affilée${s.record ? ", ton record" : ""}</p>` : ""}
+  ${s.type === "fiche" && b.passage ? `<div class="preuves" role="img" aria-label="${Math.min(b.passage - 1, 4)} rappels réussis sur 4">${X.RAPPELS.map((n, k) => `<i class="${k < b.passage - 1 ? "plein" : ""}">${k < b.passage - 1 ? I.ok : "J" + n}</i>`).join("")}</div>` : ""}${s.type === "fiche" && X.enPlus(X.FICHE[s.fiche].s) && X.FICHE[s.fiche].s !== "nerfs" ? `<div class="vide"></div>` : s.type === "quiz" ? `<div class="arene">${monCorps(n => avant[n], 0, { vers: n => X.eclat(E, n, j), zoom })}<canvas class="fonte pose" aria-hidden="true"></canvas></div>` : monCorps(n => avant[n], 0, { vers: n => X.eclat(E, n, j), zoom })}
+  <div class="gains"><div><span>Ta barre</span><b>${p.plus ? `<i class="gagne">+${Jeu.kg(p.plus)}</i> ` : ""}<span id="kg">${Jeu.kg(p.kg)}</span></b></div>${p.cartes.length ? `<div><span>Cartes</span><b class="gagnees">${[4, 3, 2, 1].map(k => [k, p.cartes.filter(c => c.a === k).length]).filter(x => x[1]).map(([k, n]) => `<i class="medaille r${k}"></i>${n} ${Jeu.CARTES[k].toLowerCase()}`).join(" ")}</b></div>` : ""}<div><span>Série</span><b>${b.serie} jour${b.serie > 1 ? "s" : ""}</b></div>${(s.chemin || s.entre || !["revisions", "libre", "examen", "zone", "theme", "fiche"].includes(s.type)) && reste > 0 ? `<div><span>Objectif du jour</span><b>${faites < obj ? `${faites} sur ${obj}` : attend ? `encore ${attend} révisions` : "fait"}</b></div>` : ""}</div>
   <button class="gros" id="go">${E.correction ? "Voir la correction" : `Continuer<small>${esc(annonce())}</small>`}</button><button class="lien" id="stop">${s.fiche ? "Retour aux fiches" : "J'arrête là pour l'instant"}</button></section>`);
+  compte($(".score b"), 0, b.justes, undefined, 380 + 40 * Math.min(12, b.justes)); compte($("#kg"), p.kg - p.plus, p.kg, x => Jeu.kg(ronds(p.kg - p.plus, p.kg)(x)), 700, 420);
+  $("[data-corps]")?.addEventListener("eveil", e => { const { i, sur } = e.detail, pas = Math.ceil(sur / 12); if (i % pas === 0) son([[392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][i / pas] / 12), 0]], .5); });   // une note par muscle qui s'allume
   const k = $(".arene .fonte"); if (k) { FONTE.taille(k, Math.min(150, $(".arene").clientHeight)); FONTE.joue(k, { kg: p.kg, rate }); }   // le boss : il soulève ta barre, ou il la lâche
-  const puis = f => { const fin = premiere ? () => { son(SON_FIN); ecranSerie(() => proposePoser(f)); } : f; return p.monte ? () => ecranBarre(fin) : fin; };   // un cap passé, puis la série si c'est la 1re séance du jour
+  const puis = f => { const fin = premiere ? () => { son(SON_FIN); ecranSerie(() => proposePoser(f)); } : f; return p.monte ? () => ecranBarre(fin, p.kg - p.plus) : fin; };   // un cap passé, puis la série si c'est la 1re séance du jour
   surClic("#go", puis(lance)); surClic("#stop", puis(s.fiche ? () => ecranFiches(s.passage && X.fichesDues(E, j).length ? undefined : X.FICHE[s.fiche].s) : accueil));
 }
 
@@ -705,7 +763,7 @@ function reglages() {
 /* Le clavier de l'iPhone passe par-dessus la page : on serre l'écran au-dessus de lui. On regarde si un champ est vraiment ouvert, car l'iPhone oublie parfois de rendre la hauteur en fermant le clavier. */
 const hauteur = () => {
   const v = window.visualViewport, champ = document.activeElement, tape = champ?.tagName === "INPUT" && champ.type === "text", ouvert = !!v && tape && v.height < innerHeight - 80, r = document.documentElement;
-  ouvert ? r.style.setProperty("--h", v.height + "px") : r.style.removeProperty("--h"); r.classList.toggle("clavier", ouvert); tient(); if (scrollY || ouvert && v.offsetTop) scrollTo(0, 0);
+  ouvert ? r.style.setProperty("--h", v.height + "px") : r.style.removeProperty("--h"); r.classList.toggle("clavier", ouvert); tient(); if (!ouvert && $(".verdict")) { const f = plusTard; plusTard = null; f?.(); recadre(true); } if (scrollY || ouvert && v.offsetTop) scrollTo(0, 0);
 };
 for (const x of ["resize", "scroll"]) window.visualViewport?.addEventListener(x, hauteur);
 document.addEventListener("focusout", () => setTimeout(hauteur, 150));
