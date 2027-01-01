@@ -171,8 +171,8 @@ const dateISO = j => new Date(j * 864e5).toISOString().slice(0, 10);
 function ecranDepart() {
   montre(`<section class="ecran"><div class="tete"><span class="marque" style="padding-left:8px">Rotule</span><span class="promesse">L'anatomie en jouant</span></div>
   <h1 style="margin-top:18px">Quel niveau vises-tu ?</h1><p class="doux" style="margin-top:8px">Ensuite, un petit test de 2 minutes, pour voir où tu en es.</p>${DANS_APPLI ? `<button class="astuce" id="poser">${I.poser}<span>Ouvre d'abord Rotule dans ton navigateur<small>Sinon, tes progrès peuvent s'effacer</small></span>${I.va}</button>` : ""}${POSEE ? `<button class="astuce" id="reprendre">${I.boucle}<span>Déjà commencé dans Safari ?<small>Reprends avec ta sauvegarde</small></span>${I.va}</button><input type="file" id="fich" accept=".json,application/json" hidden>` : ""}
-  <div class="salut"><canvas class="fonte" aria-hidden="true"></canvas></div>${niveauxVises()}</section>`);
-  const s = $(".salut"), place = s.clientHeight - 14; if (place < 96) s.remove(); else { FONTE.taille($(".fonte"), Math.min(place, FONTE.H * 3)); FONTE.joue($(".fonte"), { kg: 60 }); }   // il reste de la place : le bonhomme s'entraîne sur le premier bouton
+  <div class="salut"><b class="plaque">${FONTE.nom}</b><canvas class="fonte" aria-hidden="true"></canvas></div>${niveauxVises()}</section>`);
+  const s = $(".salut"), haut = s.clientHeight, place = haut - (haut < 140 ? 14 : 44); if (haut < 140) $(".plaque").remove(); if (place < 96) s.remove(); else { FONTE.taille($(".fonte"), Math.min(place, FONTE.H * 3)); FONTE.joue($(".fonte"), { kg: 60 }); }   // il reste de la place : Patel s'entraîne sur le premier bouton, avec son nom si ça tient
   surClic("#poser", () => ecranPoser()); if (POSEE) { $("#fich").onchange = restaure; surClic("#reprendre", () => fenetre(`<h1>Reprendre tes progrès</h1><ol class="pas"><li>Dans Safari, ouvre Rotule, puis Réglages.</li><li>Touche « Sauvegarder » et garde le fichier.</li><li>Reviens ici et choisis ce fichier.</li></ol>`, [{ t: "Choisir le fichier", f: () => $("#fich").click() }, { t: "Annuler", lien: true }])); }
   choisitVise(() => { E.cree = auj(); if (X.resteJours(E, auj()) < 45) E.reglages.examen = dateISO(auj() + 90); E.testEnCours = X.testNouveau(); garde(); ecranPret(); });   // la date d'origine est trop près ou passée : 90 jours devant soi, et ça se change au bilan
 }
@@ -211,7 +211,7 @@ function ecranNiveau(b) {
   $("#exam").onchange = e => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) { E.reglages.examen = e.target.value; garde(); } else e.target.value = E.reglages.examen; }; surClic("#go", lance);
 }
 
-/* ---------- Le bonhomme en pixels : un épaulé-jeté, en boucle, debout sur « Continuer » ---------- */
+/* ---------- Patel, le bonhomme en pixels (son nom est à la fin du bloc) : un épaulé-jeté, en boucle, debout sur « Continuer » ---------- */
 const FONTE = (() => {
   const L = 48, H = 47, SOL = 45, C = { e: "#2A1B33", p: "#E8AE86", o: "#C98A63", c: "#5A3524", v: "#6B3F93", f: "#4A2568", b: "#FFFFFF", r: "#D2452F", s: "#A93222", j: "#E3A93B", a: "#8E8A98", g: "#5B5866", t: "#CFC8B8", k: "#C4553F", U: "#2F62B8", W: "#234A8C", K: "#B88524", V: "#3F8F5A", X: "#2D6B43", N: "#F3F0E6", O: "#C9C3B4" };
   /* Les disques : couleur, ombre, demi-hauteur. Couleurs de compétition (règlement de l'IWF). De 5 à 25 kg, même diamètre, comme les disques de salle en caoutchouc. */
@@ -285,7 +285,7 @@ const FONTE = (() => {
   }
   /* Une case de pixel art = un nombre entier de points de l'écran, sinon il est flou. large : la place, en cases par rapport à la hauteur donnée. */
   function taille(k, haut) { const dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(haut / H * dpr)) / dpr; k.style.width = L * u + "px"; k.style.height = H * u + "px"; return u; }
-  return { joue, taille, L, H, FILM, RATE, REPOS, DORT, prepare };
+  return { nom: "Patel", joue, taille, L, H, FILM, RATE, REPOS, DORT, prepare };
 })();
 
 /* ---------- Accueil : un gros bouton ---------- */
@@ -312,7 +312,7 @@ function accueil() {
   nettoie(); const j = auj(), reste = X.resteJours(E, j), pr = X.progres(E, j), dues = X.fichesDues(E, j).length, kg = Jeu.cale(E).barre.max, prete = !Jeu.mystereFait(E, j);
   montre(`<section class="ecran"><div class="tete"><button class="rond" id="chemin" aria-label="Voir le chemin">${I.chemin}</button><span class="marque">Rotule</span><button class="rond" id="reg" aria-label="Réglages">${I.reglages}</button></div>
   ${boutonSerie(j)}<button class="avance" id="progres" aria-label="Où tu en es : ${pr.appris} % du programme appris. Voir le détail"><span>${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${pr.appris} % du programme</span>${I.va}${jauge2(pr)}</button>
-  <div class="salle">${monCorps(n => X.eclat(E, n, j), -.24)}${Object.keys(X.M).filter(n => X.eclat(E, +n, j)).length < 10 ? `<p class="dit-corps">Un muscle appris devient <b>rouge</b></p>` : ""}<button class="ma-barre" id="barre" aria-label="Ta barre : ${Jeu.kg(kg)}. Voir le détail"><b>${Jeu.kg(kg)}</b><canvas class="fonte" aria-hidden="true"></canvas></button></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="trois-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button><button class="option" id="jouer">${I.jouer}<span>Jouer<small>${prete ? `<b class="du">Mystère prêt</b>` : "5 jeux"}</small></span></button></div></section>`);
+  <div class="salle">${monCorps(n => X.eclat(E, n, j), -.24)}${Object.keys(X.M).filter(n => X.eclat(E, +n, j)).length < 10 ? `<p class="dit-corps">Un muscle appris devient <b>rouge</b></p>` : ""}<button class="ma-barre" id="barre" aria-label="${FONTE.nom} soulève ta barre : ${Jeu.kg(kg)}. Voir le détail"><b class="plaque"><i>${FONTE.nom}</i>${Jeu.kg(kg)}</b><canvas class="fonte" aria-hidden="true"></canvas></button></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="trois-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button><button class="option" id="jouer">${I.jouer}<span>Jouer<small>${prete ? `<b class="du">Mystère prêt</b>` : "5 jeux"}</small></span></button></div></section>`);
   surClic("#progres", ecranProgres); surClic("#fiches", () => ecranFiches()); surClic("#zones", ecranReviser); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie()); surClic("#jouer", ecranJouer); surClic("#barre", () => ecranBarre());
   const f = $(".fonte"), u = FONTE.taille(f, FONTE.H * Math.min(2.5, $(".salle").clientHeight / 150)); f.parentNode.style.bottom = -u + "px"; FONTE.joue(f, { kg, humeur: humeur(j), choc: () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
 }

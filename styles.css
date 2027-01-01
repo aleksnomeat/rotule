@@ -76,7 +76,7 @@ button:active{scale:.965;transition-duration:0s} .rond:active{scale:.84} .lien:a
 .semaine .ici{outline:3px solid var(--violet);outline-offset:2px} .semaine svg{width:19px;height:19px}
 
 /* arrivée : ce qu'il vise, c'est noté, puis où il en est */
-.promesse{font-size:15px;color:var(--gris);padding-right:8px} .salut{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center} .salut .fonte{flex:none;margin-bottom:-12px} .salut+.trois{margin-top:0}
+.promesse{font-size:15px;color:var(--gris);padding-right:8px} .salut{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px} .salut .fonte{flex:none;margin-bottom:-12px} .salut+.trois{margin-top:0}
 .pret{justify-content:center;align-items:center;text-align:center;gap:6px;cursor:pointer} .pret .fonte{margin-bottom:22px} .pret p{font-size:20px;color:var(--gris)}
 .niveau-la h1{padding-top:6px} .mot-niveau{padding-top:4px;flex:none}
 .route{position:relative;height:12px;border-radius:9px;background:var(--creme);margin:14px 0 26px;flex:none} .route i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--violet);transition:width .45s ease}
@@ -312,7 +312,7 @@ h1.question small{display:block;font-size:15px;font-weight:500;color:var(--gris)
 
 /* ---------- Le jeu ---------- */
 .trois-choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none;margin:14px 0 6px} .trois-choix .option{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-height:84px;padding:9px 2px 8px;font-size:16.5px;line-height:1.15} .trois-choix small{font-size:13.5px;white-space:nowrap} .trois-choix svg{width:26px;height:26px;flex:none;color:var(--violet)} .trois-choix .du{color:var(--violet)}
-.ma-barre{position:absolute;left:50%;transform:translateX(-50%);border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px} .salle:has(.corps3) .ma-barre{left:81%} .ma-barre b{font-size:15px;line-height:1.2;padding:3px 10px;border-radius:99px;background:var(--papier);border:2px solid var(--trait);color:var(--violet);font-variant-numeric:tabular-nums;white-space:nowrap} .ma-barre:active b{border-color:var(--violet)}
+.ma-barre{position:absolute;left:50%;transform:translateX(-50%);border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px} .salle:has(.corps3) .ma-barre{left:81%} .plaque{font-size:15px;line-height:1.2;padding:3px 10px;border-radius:14px;background:var(--papier);border:2px solid var(--trait);color:var(--violet);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center} .plaque i{display:block;font-style:normal;font-size:14px;font-weight:650;color:var(--gris)} .ma-barre:active .plaque{border-color:var(--violet)}
 .combo{flex:none;font-size:15px;line-height:1;font-variant-numeric:tabular-nums;color:#fff;background:var(--violet);border-radius:99px;padding:5px 10px;margin-right:8px;animation:saute .35s ease-out} .jauge.chaude i{background:linear-gradient(90deg,var(--violet),#C4553F)} .jauge:has(+.combo){margin-right:0}
 .gagne{font-style:normal;color:var(--juste);margin-right:8px} .affilee{font-weight:650;color:var(--violet);padding-top:2px} .gagnees{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .arene{display:flex;align-items:flex-end;flex:1;min-height:0} .arene .corps{align-self:stretch;min-width:0;overflow:hidden} .arene .fonte{flex:none;margin-bottom:14px}

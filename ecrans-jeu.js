@@ -186,7 +186,7 @@ function ficheCarte(n) {
 function ecranBarre(fete, avant) {
   const kg = Jeu.cale(E).barre.max, r = Jeu.rang(kg), suiv = Jeu.RANGS[r + 1], de = Jeu.RANGS[r][0]; if (fete) son([[392, 0], [523, .1], [659, .2], [784, .3], [1047, .44]]);
   montre(`<section class="ecran centre barre-e">${fete ? '<div class="pousse"></div>' : enTete("Ta barre")}<canvas class="fonte pose" aria-hidden="true"></canvas><p class="score${fete ? " bat" : ""}"><b>${String(kg).replace(".", ",")}</b><span style="font-size:26px;letter-spacing:0"> kg</span></p><h1>${Jeu.RANGS[r][1]}</h1>
-  <p class="doux" style="padding:4px 0 12px">${fete ? "Ta barre passe un cap. C'est ce que tu sais, en kilos." : "C'est ce que tu sais, en kilos. Un fait encore su au rappel J7 compte à fond. Elle ne redescend jamais."}</p>
+  <p class="doux" style="padding:4px 0 12px">${fete ? `${FONTE.nom} passe un cap. Il soulève ce que tu sais.` : `${FONTE.nom} soulève ce que tu sais. Un fait encore su au rappel J7 compte à fond. La barre ne redescend jamais.`}</p>
   ${suiv ? `<div class="vers"><span>Prochain cap : <b>${suiv[1]}, ${suiv[0]} kg</b></span><i class="barre2"><i class="r" style="width:${Math.max(3, 100 * (kg - de) / (suiv[0] - de))}%"></i></i></div>` : ""}
   ${fete ? '<div class="pousse"></div>' : `<ol class="echelle defile">${Jeu.RANGS.map(([k, nom], i) => `<li class="${i < r ? "fait" : i === r ? "ici" : ""}"><span>${nom}</span><b>${k} kg</b></li>`).join("")}</ol>`}
   <button class="gros" id="go">${fete ? "Continuer" : "Montrer à un pote"}</button>${fete ? `<button class="lien" id="part">Montrer à un pote</button>` : ""}</section>`);
