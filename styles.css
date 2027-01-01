@@ -150,7 +150,7 @@ button:active{scale:.965;transition-duration:0s} .rond:active{scale:.84} .lien:a
 .relie{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;flex:1;min-height:0;align-content:center}
 .relie .rep{min-height:92px;font-size:15.5px;align-items:center;position:relative;padding:10px 12px}
 .relie .rep small{display:block;font-size:13px;color:var(--gris);font-weight:600}
-.relie h2{font-size:14.5px;color:var(--gris);font-weight:650}
+.relie h2{font-size:14.5px;color:var(--gris);font-weight:650} .relie{padding-bottom:7px}
 .num{position:absolute;top:-8px;right:-6px;width:26px;height:26px;border-radius:50%;background:var(--violet);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center}
 
 /* cherche d'abord : les choix gardent leur place, cachés */
@@ -225,6 +225,9 @@ button:active{scale:.965;transition-duration:0s} .rond:active{scale:.84} .lien:a
 .serre1 .bulle{padding:9px 12px;font-size:17px;line-height:1.24} .serre1 .bulle small,.serre1 .trajet b{font-size:13px;margin:0} .serre1 .trajet{gap:1px} .serre1 .trajet i{font-size:14px;line-height:1} .serre1 .scene{padding-bottom:7px}
 .serre2 .bulle{padding:6px 12px;font-size:15.5px;line-height:1.2} .serre2 .question{font-size:19px;padding-bottom:6px} .serre2 .reponses{gap:5px} .serre2 .rep,.serre2 .reponses.multi .rep{min-height:44px;padding:3px 10px;font-size:15px;line-height:1.15}
 .serre3 .bulle{font-size:14.5px;line-height:1.16} .serre3 .trajet i{display:none} .serre3 .rep,.serre3 .reponses.multi .rep{font-size:14px}
+/* « Relie » : trois rangées de textes, quatre crans */
+.relie[data-serre]{gap:5px 10px} .relie[data-serre] .rep{min-height:44px;padding:4px 9px;font-size:14px;line-height:1.16} .relie[data-serre] .rep small{font-size:12.5px}
+.relie[data-serre="2"] .rep{font-size:13.5px} .relie:is([data-serre="3"],[data-serre="4"]){grid-template-columns:1.28fr 1fr} .relie:is([data-serre="3"],[data-serre="4"]) .rep{padding:3px 8px;font-size:13px;line-height:1.13} .relie[data-serre="4"] .rep{font-size:12.5px;line-height:1.1}
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 
 /* Corps en 3D */

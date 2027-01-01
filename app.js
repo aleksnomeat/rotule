@@ -609,7 +609,10 @@ function pousseJauge({ fait, monte }, n) {
 const quandRevient = n => n === 0 ? "On la refait juste après" : n ? `<span>Rappel </span>${n < 28 ? dansJours(n) : `dans ${Math.round(n / 30) || 1} mois`}` : "";
 const BRAVO = ["Juste", "Exact", "C'est ça", "Nickel", "Bien vu", "Propre"]; let bravo_ = 0; const bravo = () => BRAVO[bravo_ = (bravo_ + 1 + Math.floor(Math.random() * (BRAVO.length - 1))) % BRAVO.length];   // jamais deux fois le même mot de suite
 /* Petit écran : une boîte de texte trop haute se serre, cran par cran, pour ne jamais passer sur le titre ni sur les réponses. */
-function tient() { const b = $(".scene>.bulle"), e = $(".ecran"), s = b?.parentElement; if (!b || $(".verdict")) return; e.classList.remove("serre1", "serre2", "serre3"); for (let i = 1; i < 4 && b.offsetHeight > s.clientHeight - parseFloat(getComputedStyle(s).paddingBottom) + 1; i++) e.classList.add("serre" + i); }
+function tient() {
+  const b = $(".scene>.bulle"), e = $(".ecran"), s = b?.parentElement, l = $(".relie"); if ($(".verdict")) return;
+  if (l) { delete l.dataset.serre; for (let i = 1; i < 5 && [...l.querySelectorAll(".rep")].some(r => r.firstElementChild.offsetHeight > r.clientHeight - 4); i++) l.dataset.serre = i; }   // « Relie » : un texte ne sort jamais de sa case
+  if (!b) return; e.classList.remove("serre1", "serre2", "serre3"); for (let i = 1; i < 4 && b.offsetHeight > s.clientHeight - parseFloat(getComputedStyle(s).paddingBottom) + 1; i++) e.classList.add("serre" + i); }
 function ecranQuestion(q, o) {
   let fini = false, en3d = false; const touche = q.dessin?.mode === "touche";
   const image = q.dessin ? dessin(q.dessin) : "";
