@@ -32,6 +32,27 @@
 <div id="haut" aria-hidden="true"></div>
 <main id="app" aria-live="polite"></main>
 <p id="tourne">Tourne ton téléphone.<br>Rotule se joue debout.</p>
+<script>/* Écrit à l'ancienne exprès, pour que même un vieux téléphone sache lire ceci. */
+(function () {
+  /* Un bug ? On le note dans le téléphone. Rien n'est envoyé : il s'affiche sous la flamme, donc sur la capture des testeurs. */
+  function note(m, f, l) {
+    try {
+      m = String(m || ""); if (!m || /ResizeObserver|^Script error|AbortError|NotAllowedError/.test(m)) return;
+      var t = JSON.parse(localStorage.getItem("rotule.bugs") || "[]"), q = (f ? String(f).split("/").pop().split("?")[0] + " " + l + ", " : "") + m.slice(0, 80), i;
+      for (i = 0; i < t.length; i++) if (t[i].q === q) return;
+      t.push({ j: Date.now(), q: q }); localStorage.setItem("rotule.bugs", JSON.stringify(t.slice(-5)));
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (e) { if (e.message) note(e.message, e.filename, e.lineno); });
+  window.addEventListener("unhandledrejection", function (e) { var r = e.reason || {}, p = /([\w.-]+\.js)[^:\s]*:(\d+)/.exec(r.stack || "") || []; note((r.name ? r.name + ": " : "") + (r.message || r), p[1], p[2]); });
+  /* Un téléphone trop vieux ne sait pas lire Rotule, et la page resterait vide : on lui dit quoi faire. */
+  window.addEventListener("load", function () {
+    var a = document.getElementById("app"); if (a.firstChild) return;
+    a.innerHTML = '<div style="padding:80px 24px;text-align:center"><h1>Rotule ne s\'ouvre pas</h1><p style="margin:16px 0 28px">Recharge la page. Si ça recommence, mets ton téléphone à jour. Il faut iOS 15 ou plus, ou un Chrome récent.</p><button type="button" id="encore" style="width:100%;padding:18px;border:0;border-radius:14px;background:#4A2568;color:#fff;font-size:18px;font-weight:700">Recharger</button></div>';
+    document.getElementById("encore").onclick = function () { location.reload(); };
+  });
+})();
+</script>
 <script src="donnees.js"></script>
 <script src="moteur.js"></script>
 <script src="trois.js"></script>
@@ -40,13 +61,6 @@
 <script src="ecrans-jeu.js"></script>
 <script src="visite.js"></script>
 <script src="app.js"></script>
-<script>/* Un téléphone trop vieux ne sait pas lire Rotule, et la page resterait vide : on lui dit quoi faire. Écrit à l'ancienne exprès, pour qu'il sache lire ceci. */
-window.addEventListener("load", function () {
-  var a = document.getElementById("app"); if (a.firstChild) return;
-  a.innerHTML = '<div style="padding:80px 24px;text-align:center"><h1>Rotule ne s\'ouvre pas</h1><p style="margin:16px 0 28px">Recharge la page. Si ça recommence, mets ton téléphone à jour. Il faut iOS 15 ou plus, ou un Chrome récent.</p><button type="button" id="encore" style="width:100%;padding:18px;border:0;border-radius:14px;background:#4A2568;color:#fff;font-size:18px;font-weight:700">Recharger</button></div>';
-  document.getElementById("encore").onclick = function () { location.reload(); };
-});
-</script>
 <script src="corps3d.js" async></script>
 <script src="taches3d.js" async></script>
 </body>

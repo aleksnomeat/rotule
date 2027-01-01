@@ -449,6 +449,8 @@ const faitAuj = j => !!(E.jours[j] || {}).fini;
 const boutonSerie = j => { const s = X.rattrape(E.serie, j); return `<button class="serie ${faitAuj(j) ? "allumee" : ""}" id="serie" aria-label="Ta série : ${jours(s.n)}. Voir le détail">${I.flamme}<b>${s.n}</b></button>`; };
 const NOM_JOUR = ["L", "M", "M", "J", "V", "S", "D"], ETAT = { fait: "séance faite", joker: "joker", rien: "rien", auj: "aujourd'hui, pas encore", avenir: "à venir" };
 const grille = (j, n) => `<div class="semaine">${NOM_JOUR.map(x => `<span aria-hidden="true">${x}</span>`).join("")}${X.semaineDe(E, j, n).map(x => `<i class="${x.etat}${x.d === j ? " ici" : ""}" role="img" aria-label="${ETAT[x.etat]}">${x.etat === "fait" ? I.ok : x.etat === "joker" ? "J" : ""}</i>`).join("")}</div>`;
+/* Le dernier bug noté par la page (voir index.html), avec la version du téléphone : il est sur la capture que les testeurs envoient. */
+const bug = () => { try { const b = JSON.parse(localStorage.getItem("rotule.bugs") || "[]").filter(x => Date.now() - x.j < 30 * 864e5).pop(), u = navigator.userAgent, v = /(Version|Chrome)\/([\d.]+)/.exec(u) || /(iPhone OS|CPU OS) ([\d_]+)/.exec(u) || []; return b && `Bug du ${new Date(b.j).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }).replace(/^1 /, "1er ")} (${/iPhone|iPad/.test(u) ? "iOS" : v[1] === "Version" ? "Safari" : "Chrome"} ${(v[2] || "?").split(/[._]/).slice(0, 2).join(".")}) : ${b.q}`; } catch (_) { return ""; } };
 /* fete : la première séance du jour vient de finir, on la fête puis on continue */
 function ecranSerie(fete) {
   const j = auj(), s = X.rattrape(E.serie, j), cap = X.CAPS.find(c => c > s.n), jok = X.jokersRestants(E.serie, j), fait = faitAuj(j), record = Math.max(s.record || 0, s.n);
@@ -457,7 +459,7 @@ function ecranSerie(fete) {
   <div class="pousse"></div><div class="flamme ${fait ? "allumee" : ""} ${fete ? "fete" : ""}">${I.flamme}</div><p class="score${fete && !calme() ? " roule" : ""}">${fete && !calme() ? `<i aria-hidden="true">${Math.max(0, s.n - 1)}</i>` : ""}<b>${s.n}</b></p><h1>${s.n > 1 ? "jours de suite" : "jour"}</h1><p class="doux" style="padding:6px 0 18px">${mot}</p>
   ${grille(j, fete || innerHeight < 600 ? 1 : innerHeight < 700 ? 2 : 4)}<div class="pousse"></div>
   <div class="gains">${cap ? `<div><span>Prochain cap</span><b>${jours(cap)}</b></div>` : ""}<div><span>Ton record</span><b>${jours(record)}</b></div><div><span>Jokers cette semaine</span><b>${jok} sur 2</b></div></div>
-  ${fete ? "" : `<p class="petit doux" style="padding-bottom:12px">Une séance dans la journée suffit. Un jour raté : un joker part tout seul.</p>`}<button class="gros" id="go">Continuer${fete ? "" : `<small>${esc(annonce())}</small>`}</button></section>`);
+  ${fete ? "" : `<p class="petit doux note-bas">${esc(bug() || "Une séance dans la journée suffit. Un jour raté : un joker part tout seul.")}</p>`}<button class="gros" id="go">Continuer${fete ? "" : `<small>${esc(annonce())}</small>`}</button></section>`);
   surClic("#ret", accueil); surClic("#go", fete || lance);
 }
 
