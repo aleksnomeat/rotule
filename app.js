@@ -224,49 +224,68 @@ const FONTE = (() => {
     recoit: { S: 29, B: 39, K: [10, 36], F: 8, A: [10, 33], y: 29, vis: "dur", plie: 1 }, monte: { S: 26, B: 36, K: [8, 37], F: 7, A: [10, 30], y: 26, vis: "dur" },
     epaule: { S: 23, B: 33, K: [5, 38], F: 6, A: [10, 27], y: 23 }, souffle: { S: 23, B: 33, K: [5, 38], F: 6, A: [10, 27], y: 23, vis: "souffle" }, flechit: { S: 25, B: 35, K: [7, 38], F: 6, A: [10, 29], y: 25, vis: "dur", plie: 1 },
     pousse: { S: 21, B: 31, K: [5, 37], F: 6, A: [11, 20], y: 15, T: 2, vis: "dur", plie: 1 }, fente: { S: 26, B: 35, K: [9, 38], F: 11, A: [10, 20], y: 13, vis: "dur", plie: 1 },
-    haut: { S: 23, B: 33, K: [4, 38], F: 5, A: [10, 17], y: 10, vis: "bien" }, lache: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 20], M: [13, 14], y: 19, vis: "bien" }, leve: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 22], M: [13, 15], vis: "bien" }
+    haut: { S: 23, B: 33, K: [4, 38], F: 5, A: [10, 17], y: 10, vis: "bien" }, lache: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 20], M: [13, 14], y: 19, vis: "bien" }, leve: { S: 23, B: 33, K: [4, 38], F: 5, A: [12, 22], M: [13, 15], vis: "bien" },
+    assis: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, vis: "bien", caisse: 1, N: [8, 34] }, prend: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, caisse: 1, A2: [12, 30], N: [11, 26] }, boit: { S: 25, B: 35, K: [8, 36], F: 8, A: [10, 31], M: [8, 35], y: 39, vis: "dort", caisse: 1, A2: [13, 27], N: [9, 22], boit: 1 },
+    couche: { S: 23, B: 33, K: [2, 36], F: 2, A: [6, 29], M: [2, 31], T: 3, vis: "dort", couche: 1 }
   };
   const FILM = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 300], ["monte", 130], ["epaule", 260], ["souffle", 260], ["epaule", 200], ["flechit", 150], ["pousse", 80], ["fente", 320], ["haut", 130], ["haut", 160, { d: 1 }], ["haut", 160], ["haut", 160, { d: 1 }], ["haut", 520, { eclat: 1 }], ["lache", 70], ["leve", 60, { y: 30 }], ["leve", 90, { y: 39, boum: 2 }], ["leve", 90, { y: 36, boum: 1 }], ["leve", 260, { y: 39 }], ["debout", 500]];
   /* Quiz raté : il lutte en bas, puis lâche la barre. */
   const RATE = [["debout", 420], ["pret", 560], ["genou", 130], ["tire", 100], ["passe", 80], ["recoit", 420], ["recoit", 110, { d: 1 }], ["recoit", 110], ["recoit", 110, { d: 1 }], ["recoit", 260], ["genou", 70, { y: 33 }], ["pret", 90, { boum: 2 }], ["pret", 90, { y: 36, boum: 1 }], ["pret", 300], ["debout", 1500, { vis: "souffle" }]];
   /* 5 bonnes réponses d'affilée : un seul jeté, et il tient la barre en haut. */
   const EXPLOIT = [["epaule", 160], ["flechit", 140], ["pousse", 80], ["fente", 200], ["haut", 130], ["haut", 120, { d: 1 }], ["haut", 120], ["haut", 0, { eclat: 1 }]];
-  let g; const met = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || y >= H || x > 23) return; g[y * L + 24 + x] = c; g[y * L + 23 - x] = c; };
+  /* Ta séance du jour est faite : assis sur sa caisse, serviette au cou, il boit. Presque immobile. */
+  const REPOS = [["assis", 1600], ["assis", 130, { vis: "dort" }], ["assis", 1300], ["prend", 170], ["boit", 420], ["boit", 200, { boit: 2 }], ["boit", 260], ["boit", 200, { boit: 2 }], ["boit", 260], ["prend", 170], ["assis", 800, { vis: "souffle" }], ["assis", 1400]];
+  /* Tu reviens après une pause : il dort par terre, il t'entend, et il s'y remet. */
+  const DORT = [...[0, 1, 2, 3, 0, 1, 2, 3].map(z => ["couche", 480, { z }]), ["couche", 520, { vis: "", oh: 1 }], ["pret", 200], ["debout", 0]];
+  let g, cote = 0; const met = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || y >= H || x > 23) return; if (cote >= 0) g[y * L + 24 + x] = c; if (cote <= 0) g[y * L + 23 - x] = c; };
   const rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) met(x + i, y + j, c); };
   const membre = ([x0, y0], [x1, y1], c, l = 3) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) rect(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n) - (l > 2 ? 1 : 0), l, l > 2 ? 3 : 2, c); };
+  /* Il dort par terre devant sa barre : le même bonhomme, tourné d'un quart, la serviette sous la tête. */
+  const LETTRE = { z: ["####", "  # ", " #  ", "####"], Z: ["#####", "   # ", "  #  ", " #   ", "#####"], "!": ["##", "##", "##", "  ", "##"] };
+  function allonge(fond, corps, fer, bras, poing, pose, sortie, o) {
+    pose(corps); pose(bras); pose(poing); const debout = sortie.slice(); sortie.fill(null); pose(fond); pose(fer);
+    for (let x = 10; x < 20; x++) for (const [y, c] of [[43, "e"], [44, "N"], [45, "O"]]) sortie[y * L + x] = c;
+    for (let y = 12; y < SOL; y++) for (let x = 14; x < 34; x++) { const c = debout[y * L + x], X = y - 3, Y = 61 - x; if (c && Y < H) sortie[Y * L + X] = c; }
+    const ecrit = (l, x, y) => LETTRE[l].forEach((r, j) => [...r].forEach((c, i) => { if (c === "#") sortie[(y + j) * L + x + i] = "f"; }));
+    if (o.oh) ecrit("!", 13, 22); else [["z", 15, 25], ["Z", 20, 17], ["Z", 26, 8]].slice(0, o.z).forEach(a => ecrit(...a));
+    return sortie;
+  }
   function image(nom, plus = {}, kg = 20) {
-    const o = { ...P[nom], ...plus }, corps = new Array(L * H).fill(null), fer = new Array(L * H).fill(null), S = o.S, y = o.y, t = o.T || 0, M = o.M || [10, y]; g = corps;
+    const o = { ...P[nom], ...plus }, corps = new Array(L * H).fill(null), fer = new Array(L * H).fill(null), S = o.S, y = o.couche ? 39 : o.y, t = o.T || 0, M = o.M || [10, y], fond = new Array(L * H).fill(null); g = fond;
+    if (o.caisse) { rect(0, 36, 11, 9, "K"); rect(0, 36, 11, 1, "j"); rect(0, 40, 11, 1, "j"); } g = corps;
     // jambes, short et chaussures
     const pied = SOL - 3 - t; membre([3, o.B], o.K, "p"); membre(o.K, [o.F, pied], "p"); membre([3, o.B], [(3 + o.K[0]) / 2, (o.B + o.K[1]) / 2], "f"); rect(o.F - 1, pied, 3, 1, "b"); rect(o.F - 1, pied + 1, 4, 2, "k");
     // maillot
-    rect(0, S, 6, 2, "p"); rect(0, S + 1, 5, o.B - S, "v"); rect(3, S, 1, 3, "v"); rect(0, S, 2, 2, "p"); rect(0, o.B - 2, 5, 2, "j"); rect(4, S + 3, 1, Math.max(1, o.B - S - 5), "f");
+    rect(0, S, 6, 2, "p"); rect(0, S + 1, 5, o.B - S, "v"); rect(3, S, 1, 3, "v"); rect(0, S, 2, 2, "p"); rect(0, o.B - 2, 5, 2, "j"); rect(4, S + 3, 1, Math.max(1, o.B - S - 5), "f"); if (o.caisse) { rect(2, S, 2, 7, "N"); rect(2, S + 6, 2, 1, "O"); }
     // tête
     const T = S - 10; rect(0, T + 1, 5, 8, "p"); rect(0, T, 4, 3, "c"); rect(4, T + 1, 1, 3, "c"); rect(0, T + 2, 5, 1, "r"); rect(5, T + 5, 1, 2, "o"); rect(0, T + 9, 2, 1, "o");
-    if (o.vis === "dur") { rect(1, T + 5, 2, 1, "e"); rect(0, T + 7, 2, 1, "b"); rect(3, T + 6, 1, 1, "k"); } else if (o.vis === "bien") { met(2, T + 4, "e"); met(1, T + 5, "e"); met(3, T + 5, "e"); rect(0, T + 8, 2, 1, "e"); met(2, T + 7, "e"); } else { rect(2, T + 4, 1, 2, "e"); rect(0, T + 7, o.vis === "souffle" ? 1 : 2, o.vis === "souffle" ? 2 : 1, "o"); }
+    if (o.vis === "dur") { rect(1, T + 5, 2, 1, "e"); rect(0, T + 7, 2, 1, "b"); rect(3, T + 6, 1, 1, "k"); } else if (o.vis === "bien") { met(2, T + 4, "e"); met(1, T + 5, "e"); met(3, T + 5, "e"); rect(0, T + 8, 2, 1, "e"); met(2, T + 7, "e"); } else if (o.vis === "dort") { rect(1, T + 5, 3, 1, "e"); rect(0, T + 8, 1, 1, "o"); } else { rect(2, T + 4, 1, 2, "e"); rect(0, T + 7, o.vis === "souffle" ? 1 : 2, o.vis === "souffle" ? 2 : 1, "o"); }
     // la barre passe devant le corps, les bras devant la barre
-    const bras = new Array(L * H).fill(null); g = bras; membre([6, S + 2], o.A, "p"); membre(o.A, M, "p"); rect(5, S + 1, 2, 2, "v");
+    const bras = new Array(L * H).fill(null); const A2 = o.A2 || o.A, N = o.N || M, deux = (f, h) => { cote = -1; f(); cote = 1; h(); cote = 0; }; g = bras; deux(() => { membre([6, S + 2], o.A, "p"); membre(o.A, M, "p"); }, () => { membre([6, S + 2], A2, "p"); membre(A2, N, "p"); }); rect(5, S + 1, 2, 2, "v");
     const l = Jeu.disques(kg).slice(0, 7), flex = !o.plie || kg < 60 ? 0 : kg < 140 ? 1 : 2, cale = !l.some(d => d >= 5);   // plus c'est lourd, plus la barre plie ; sans grand disque, elle part de deux cales
-    if (cale) { g = corps; rect(16, 41, 5, 5, "t"); }
+    if (cale) { g = o.couche ? fond : corps; rect(16, 41, 5, 5, "t"); }
     if (y !== undefined) { g = fer; for (const [a, b, f] of [[0, 8, 0], [8, 14, Math.max(0, flex - 1)], [14, 23, flex]]) { rect(a, y + f, b - a, 1, "a"); rect(a, y + 1 + f, b - a, 1, "g"); }
       let x = 16; const w = l.length > 3 ? 1 : 2; l.forEach((d, i) => { const [c1, c2, h] = DISQUE[d]; rect(x, y - h + flex, w, 2 * h + 1, w === 1 && i % 2 ? c2 : c1); if (w === 2) rect(x + 1, y - h + flex, 1, 2 * h + 1, c2); x += w; }); }
-    const poing = new Array(L * H).fill(null); g = poing; rect(M[0] - 1, M[1] - 1, 3, 3, "p"); rect(M[0] - 1, M[1] + 1, 3, 1, "o");
+    const poing = new Array(L * H).fill(null); const gourde = new Array(L * H).fill(null), main = ([a, b]) => { rect(a - 1, b - 1, 3, 3, "p"); rect(a - 1, b + 1, 3, 1, "o"); }; g = poing; deux(() => main(M), () => main(N));
+    if (o.caisse) { g = gourde; cote = 1; const [a, b] = N; if (o.boit) { const h = o.boit - 1; rect(2, b - h, 2, 2, "N"); rect(4, b - 1 - h, 7, 4, "U"); rect(4, b + 2 - h, 7, 1, "W"); } else { rect(a - 1, b - 7, 2, 2, "N"); rect(a - 2, b - 5, 4, 7, "U"); rect(a + 1, b - 5, 1, 7, "W"); } cote = 0; }
     // un trait sombre autour de chaque couche
     const sortie = new Array(L * H).fill(null), pose = c => { for (let i = 0; i < L * H; i++) if (!c[i]) { const x = i % L; if (x > 0 && c[i - 1] || x < L - 1 && c[i + 1] || c[i - L] || c[i + L]) sortie[i] = "e"; } for (let i = 0; i < L * H; i++) if (c[i]) sortie[i] = c[i]; };
-    pose(corps); pose(fer); pose(bras); g = sortie; if (y !== undefined) for (let i = 0; i < L * H; i++) if (fer[i] && !bras[i] && (nom === "epaule" || nom === "souffle" || nom === "recoit" || nom === "monte" || nom === "flechit")) sortie[i] = fer[i]; pose(poing); g = sortie;
+    if (o.couche) return { px: allonge(fond, corps, fer, bras, poing, pose, sortie, o), d: 0 };
+    pose(fond); pose(corps); pose(fer); pose(bras); pose(gourde); g = sortie; if (y !== undefined) for (let i = 0; i < L * H; i++) if (fer[i] && !bras[i] && (nom === "epaule" || nom === "souffle" || nom === "recoit" || nom === "monte" || nom === "flechit")) sortie[i] = fer[i]; pose(poing); g = sortie;
     if (o.boum) { for (const [x, h] of [[13, 1], [22, 1], [11, 2], [23, 3]]) rect(x, SOL - h - (o.boum === 1 ? 2 : 0), 1, 1, "t"); rect(12, SOL - 1, 2, 1, "t"); }
     if (o.eclat) for (const [x, y] of [[8, 3], [14, 1], [22, 5]]) { met(x, y, "j"); met(x - 1, y + 1, "j"); met(x + 1, y + 1, "j"); met(x, y + 2, "j"); }
     return { px: sortie, d: o.d || 0 };
   }
   const rvb = Object.fromEntries(Object.entries(C).map(([k, h]) => [k, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]));
-  const images = {}; const prepare = (kg = 20, film = FILM) => images[kg + (film === RATE ? "r" : film === EXPLOIT ? "e" : "")] ||= film.map(([n, , p]) => { const { px, d } = image(n, p, kg), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
+  const images = {}; const prepare = (kg = 20, film = FILM) => images[kg + "," + [FILM, RATE, EXPLOIT, REPOS, DORT].indexOf(film)] ||= film.map(([n, , p]) => { const { px, d } = image(n, p, kg), im = new ImageData(L, H); px.forEach((c, i) => { const x = i % L + d; if (c && x < L) im.data.set([...rvb[c], 255], (i - i % L + x) * 4); }); return im; });
   /* Lance le film dans une toile. Il s'arrête tout seul quand la toile quitte l'écran. exploit : joué une fois, la dernière image reste. */
-  function joue(k, { choc, kg, rate, exploit } = {}) {
-    k.width = L; k.height = H; const film = exploit ? EXPLOIT : rate ? RATE : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[exploit ? film.length - 1 : rate ? 14 : 17], 0, 0);
-    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); const t = film[i][1]; if (!t) return; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
+  function joue(k, { choc, kg, rate, exploit, humeur } = {}) {
+    k.width = L; k.height = H; const film = exploit ? EXPLOIT : rate ? RATE : humeur === "repos" ? REPOS : humeur === "dort" ? DORT : FILM, x = k.getContext("2d"), l = prepare(kg, film); let i = 0; if (matchMedia("(prefers-reduced-motion: reduce)").matches) return x.putImageData(l[exploit ? film.length - 1 : rate ? 14 : film === REPOS ? 0 : film === DORT ? 3 : 17], 0, 0);
+    const pas = () => { if (!k.isConnected) return; if (document.hidden) return void setTimeout(pas, 600); x.putImageData(l[i], 0, 0); if (film[i][2]?.boum === 2) choc?.(); const t = film[i][1]; if (!t) return film === DORT ? joue(k, { choc, kg }) : undefined; i = (i + 1) % film.length; setTimeout(pas, t); }; pas();
   }
   /* Une case de pixel art = un nombre entier de points de l'écran, sinon il est flou. large : la place, en cases par rapport à la hauteur donnée. */
   function taille(k, haut) { const dpr = devicePixelRatio || 1, u = Math.max(1, Math.floor(haut / H * dpr)) / dpr; k.style.width = L * u + "px"; k.style.height = H * u + "px"; return u; }
-  return { joue, taille, L, H, FILM, RATE, prepare };
+  return { joue, taille, L, H, FILM, RATE, REPOS, DORT, prepare };
 })();
 
 /* ---------- Accueil : un gros bouton ---------- */
@@ -285,6 +304,8 @@ function annonce() {
   if (s.type === "rattrapage") return `${r} : ce que tu as raté`;
   return `${ou}${s.sur > 1 ? ` : leçon ${s.num} sur ${s.sur}` : ""}`;
 }
+/* Son humeur montre où en est ta journée : séance faite, il se repose ; 2 jours sans venir, il dort ; sinon il s'entraîne. */
+const humeur = j => faitAuj(j) ? "repos" : E.serie.dernier != null && j - E.serie.dernier > 2 ? "dort" : "";
 let neuve = false;   // une nouvelle version est prête : on passe dessus en revenant à l'accueil, jamais au milieu d'une question
 function accueil() {
   if (neuve) return location.reload();
@@ -293,7 +314,7 @@ function accueil() {
   ${boutonSerie(j)}<button class="avance" id="progres" aria-label="Où tu en es : ${pr.appris} % du programme appris. Voir le détail"><span>${reste > 0 ? `J-${reste} · ` : reste === 0 ? "C'est aujourd'hui · " : ""}${pr.appris} % du programme</span>${I.va}${jauge2(pr)}</button>
   <div class="salle">${monCorps(n => X.eclat(E, n, j), -.24)}${Object.keys(X.M).filter(n => X.eclat(E, +n, j)).length < 10 ? `<p class="dit-corps">Un muscle appris devient <b>rouge</b></p>` : ""}<button class="ma-barre" id="barre" aria-label="Ta barre : ${Jeu.kg(kg)}. Voir le détail"><b>${Jeu.kg(kg)}</b><canvas class="fonte" aria-hidden="true"></canvas></button></div><button class="gros" id="go">Continuer<small>${esc(annonce())}</small></button><div class="trois-choix"><button class="option" id="fiches">${I.livre}<span>Lire<small>${dues ? `<b class="du">${dues} rappel${dues > 1 ? "s" : ""}</b>` : `${X.FICHES.length} fiches`}</small></span></button><button class="option" id="zones">${I.boucle}<span>Réviser<small>Au choix</small></span></button><button class="option" id="jouer">${I.jouer}<span>Jouer<small>${prete ? `<b class="du">Mystère prêt</b>` : "5 jeux"}</small></span></button></div></section>`);
   surClic("#progres", ecranProgres); surClic("#fiches", () => ecranFiches()); surClic("#zones", ecranReviser); surClic("#go", lance); surClic("#reg", reglages); surClic("#chemin", chemin); surClic("#serie", () => ecranSerie()); surClic("#jouer", ecranJouer); surClic("#barre", () => ecranBarre());
-  const f = $(".fonte"), u = FONTE.taille(f, FONTE.H * Math.min(2.5, $(".salle").clientHeight / 150)); f.parentNode.style.bottom = -u + "px"; FONTE.joue(f, { kg, choc: () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
+  const f = $(".fonte"), u = FONTE.taille(f, FONTE.H * Math.min(2.5, $(".salle").clientHeight / 150)); f.parentNode.style.bottom = -u + "px"; FONTE.joue(f, { kg, humeur: humeur(j), choc: () => $("#go")?.animate?.([{ transform: "none" }, { transform: "translateY(3px)" }, { transform: "none" }], 170) });
 }
 
 /* ---------- Où tu en es ---------- */
