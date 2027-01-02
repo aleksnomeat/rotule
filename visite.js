@@ -1,5 +1,5 @@
 /* Rotule, les ensembles : une zone du corps montée sous les yeux. L'os d'abord. Puis les muscles posés dessus un par un, devant, puis derrière.
-   Puis où chacun s'attache et ce qu'il fait. Demandé par Aleks le 31 déc. 2026. Les données : outils/ensembles.py. La 3D : trois.js (visite). */
+   Puis où chacun s'attache et ce qu'il fait. Ajouté le 31 déc. 2026. Les données : outils/ensembles.py. La 3D : trois.js (visite). */
 "use strict";
 const Visite = (() => {
   const place = n => X.PLACE[n], etageDe = n => X.ENS[place(n).ens].etages[place(n).etage], avant = n => { const m = X.ENS[place(n).ens].m; return m.slice(0, m.indexOf(n)); };
