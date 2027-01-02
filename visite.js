@@ -52,7 +52,7 @@ const Visite = (() => {
   }
   document.addEventListener("load", e => { if (/(corps3d|taches3d)\.js$/.test(e.target.src || "")) refais?.(); }, true);
   /* La liste des ensembles, par partie du corps. */
-  const ouEn = x => { const l = X.etapes(E).filter(k => k.ens === x.id); return l.length ? l.every(k => !X.aFaire(E, k).length && (!k.quiz || X.battu(E, k))) : x.m.every(n => E.cartes[`m${n}.1`] && E.cartes[`m${n}.2`]); };   // un ensemble sans muscle ★ n'a pas d'étape à lui
+  const ouEn = x => { const l = X.parcours(E, auj()).filter(k => k.ens === x.id); return l.length ? l.every(k => !X.aFaire(E, k).length && (!k.quiz || X.battu(E, k))) : x.m.every(n => E.cartes[`m${n}.1`] && E.cartes[`m${n}.2`]); };   // un ensemble sans muscle ★ n'a pas d'étape à lui
   function liste() {
     montre(`<section class="ecran"><div class="tete"><button class="rond" id="ret" aria-label="Retour">${I.retour}</button><span class="marque">Lire</span><span class="rond"></span></div>
     <h1 class="question">Les ensembles<small>L'os d'abord, puis ses muscles, un par un</small></h1><div class="liste deux defile">${X.REGIONS.map(([r, nom]) => `<h2 class="rubrique">${esc(nom)}</h2>${X.ENSEMBLES.filter(x => x.r === r).map(x => `<button class="option court" data-e="${x.id}">${esc(x.nom)}<small>${ouEn(x) ? `<b class="su">${I.ok}</b>` : ""}${x.m.length} muscles</small></button>`).join("")}`).join("")}</div></section>`);

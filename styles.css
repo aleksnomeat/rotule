@@ -112,10 +112,10 @@ button:active{scale:.965;transition-duration:0s} .rond:active{scale:.84} .lien:a
 
 /* séance */
 .barre{display:flex;align-items:center;gap:8px;flex:none;margin:0 -8px 4px}
-.jauge{flex:1;height:12px;border-radius:9px;background:var(--creme);overflow:hidden;margin-right:12px}
+.jauge{position:relative;flex:1;height:12px;border-radius:9px;background:var(--creme);overflow:hidden;margin-right:12px} .jauge s{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--craie)}
 .jauge i{display:block;position:relative;overflow:hidden;height:100%;background:var(--violet);border-radius:9px;transition:width .45s var(--sort)} .luit i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent) 0/56px 100% no-repeat;animation:eclaire .6s .1s ease-out both} @keyframes eclaire{from{transform:translateX(-56px)}to{transform:translateX(100%)}}
 .question{font-size:22px;line-height:1.22;font-weight:750;letter-spacing:-.01em;flex:none;padding:4px 0 8px;text-wrap:balance}
-.retour{font-size:14px;font-weight:650;color:var(--violet);flex:none}
+.retour{font-size:14px;line-height:1.3;font-weight:650;color:var(--violet);flex:none} .retour+.question{padding-top:1px} .retour+.fiche{margin-top:6px} @media (max-height:600px){.barre+.retour{font-size:12.5px;line-height:1.15;margin-top:-5px}}
 .scene{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;padding-bottom:10px} .ecran:has(+.verdict)>.scene:not(.avec){transition:padding-bottom .32s .1s var(--sort)}
 .scene.avec{flex-direction:column;justify-content:flex-start;gap:10px} .scene.avec>.bulle{flex:none;position:relative;z-index:1} .scene.avec>.dessin,.scene.avec>.duo,.scene.avec>.corps{flex:1 1 0;min-height:0;width:100%;height:auto;animation:voile .24s .12s backwards}
 .dessin{width:100%;height:100%;display:block;background:var(--creme);border-radius:var(--r);touch-action:manipulation;-webkit-user-select:none;user-select:none}
